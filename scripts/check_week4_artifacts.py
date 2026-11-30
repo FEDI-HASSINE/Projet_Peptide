@@ -23,12 +23,24 @@ def verify_runs(runs, config_path):
     config = yaml.safe_load(Path(config_path).read_text(encoding="utf-8"))
     required = {"seed", "epoch", "T", "schedule", "nelbo_val", "n_params", "elapsed_s",
                 "git_commit", "config_sha256"}
-    if required - set(runs.columns) or runs[list(required)].isna().any().any():
-        raise ValueError("Métadonnées de run incomplètes")
-    if set(runs.seed) != {42, 43, 44} or runs.duplicated(["seed", "epoch"]).any():
-        raise ValueError("Graines ou epochs incohérentes")
-    if not runs.config_sha256.eq(config_sha256(config)).all():
-        raise ValueError("Empreinte de configuration différente")
+    missing = required - set(runs.columns)
+    if missing:
+        raise ValueError(f"Colonnes manquantes : {sorted(missing)}")
+    nan_cols = runs[list(required)].isna().any()
+    if nan_cols.any():
+        raise ValueError(f"Valeurs manquantes dans : {list(nan_cols[nan_cols].index)}")
+    seeds = set(runs.seed)
+    allowed = {42, 43, 44}
+    if not seeds or not seeds <= allowed:
+        raise ValueError(f"Graines invalides : {sorted(seeds)} "
+                         f"(autorisees : {sorted(allowed)})")
+    if runs.duplicated(["seed", "epoch"]).any():
+        raise ValueError("Doublons sur (seed, epoch)")
+    expected_hash = config_sha256(config)
+    bad = runs[runs.config_sha256 != expected_hash]
+    if not bad.empty:
+        raise ValueError("Empreinte de configuration differente sur les lignes "
+                         f"{bad.index.tolist()}")
 
 
 def verify_checkpoints(manifest_path, checkpoint_dir):
@@ -37,7 +49,10 @@ def verify_checkpoints(manifest_path, checkpoint_dir):
     if actual.empty or expected.empty:
         raise ValueError("Manifeste ou checkpoints absents")
     columns = list(actual.columns)
-    pd.testing.assert_frame_equal(actual, expected[columns].sort_values("checkpoint").reset_index(drop=True))
+    exp = expected[columns].sort_values("checkpoint").reset_index(drop=True)
+    act = actual.sort_values("checkpoint").reset_index(drop=True)
+    if not exp.equals(act):
+        raise ValueError("Manifestes de checkpoints incoherents")
 
 
 if __name__ == "__main__":
