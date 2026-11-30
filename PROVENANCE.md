@@ -615,6 +615,42 @@ Les 42 575 séquences du corpus sont couvertes. Une séquence présente dans plu
   tombe a 1 pour m = 10 → dizaines de millions de SW ; reporte, le seuil
   0,70 est mesure exactement par la courbe de fuite).
 
+## Semaine 3 · Artefacts Colab (T69)
+
+Entraînement du 23 novembre 2026 et génération du 30 novembre 2026, exécutés
+dans Google Colab depuis le commit `4f7e439a253a4a4c85073b328dc4232d3d3c1fd9`
+avec un arbre de travail modifié (`git_dirty = True` dans `runs.csv`) : le SHA
+identifie le commit de référence, pas un arbre propre. Python 3.13.16,
+PyTorch 2.14.1+cu130, Tesla T4 pour l'entraînement, CPU pour la génération.
+
+| Artefact | Lignes de données | Octets | SHA-256 des octets |
+|---|---|---|---|
+| `results/week3/runs.csv` | 30 | 5 665 | `fe224b895342e8bfc28fcf70fd787ea7257f65e09bd48aa1599e9230a5f04c65` |
+| `results/week3/generation_summary.csv` | 6 | 2 231 | `88e4632cf47bb76956bb44e91da045de25615b57cfb87e77c880d3cf0ac4ceb7` |
+| `results/week3/checkpoints_sha256.csv` | 81 | 8 339 | `219d4ae3bb0f31ce02e5414d818eb86f8b700511c449ab76dd8bad8834884085` |
+
+Contenu et limites :
+
+- Fins de ligne **LF** sur les trois fichiers ; `runs.csv` a été normalisé
+  depuis CRLF avant publication, l'empreinte ci-dessus est celle du fichier LF
+  versionné. `.gitattributes` neutralise la conversion pour
+  `results/week3/*.csv`, donc ces empreintes sont revérifiables telles quelles.
+- `runs.csv` : 6 runs (LSTM et Transformer, graines 42/43/44) × 5 époques. Le
+  fichier est réécrit en fin d'entraînement : seules les cinq **dernières**
+  époques de chaque run subsistent, les courbes complètes ne sont pas dans
+  l'artefact. Les époques de meilleure validation sont présentes ; le minimum
+  par run donne **LSTM 15,3473 ± 0,0423** et **Transformer 15,5527 ± 0,0908**
+  (moyenne ± écart-type d'échantillon sur 3 graines), sous le seuil
+  positionnel **18,6461**.
+- `generation_summary.csv` : une ligne par run, 1 000 séquences demandées et
+  1 000 valides par run ; la proximité Smith-Waterman est mesurée sur les
+  200 premières séquences de chaque run (IC de Wilson dans le rapport).
+  Le `checkpoint_sha256` de chaque ligne concorde avec la ligne `best.pt`
+  correspondante de `checkpoints_sha256.csv`.
+- `checkpoints_sha256.csv` : 81 empreintes (6 `best.pt` + 75 `epoch_XXX.pt`).
+  Les fichiers de poids ne sont pas distribués (stockage Drive privé) ; seules
+  leurs empreintes sont publiées.
+
 ## Diffusion masquée · Contrôles de données S4
 
 Contrôle local du 30 novembre 2026. Base Git `301835e9e22b812a87eae0dfce9e447433210eef`
