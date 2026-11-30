@@ -11,9 +11,10 @@ from peplib.diffusion_data import mask_batch
 def measurements():
     steps, trials = 50, 100_000
     generator = torch.Generator().manual_seed(42)
-    x0 = torch.zeros((2000, 50), dtype=torch.long)
+    # Résidus canoniques (0-19) : jamais PAD (20), BOS (21) ni MASK (23)
+    x0 = torch.randint(0, 20, (2000, 50), generator=generator, dtype=torch.long)
     for t in range(1, steps + 1):
-        p = t / steps
+        p = t / steps   # 1 - alpha_t = t/T, probabilite de masquage (schedule lineaire T70)
         _, mask, _ = mask_batch(x0, t, generator, T=steps)
         hits = int(mask.sum())
         # Intervalle prédictif binomial bilatéral, Bonferroni sur les 50 pas.

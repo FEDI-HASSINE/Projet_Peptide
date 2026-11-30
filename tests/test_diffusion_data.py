@@ -2,9 +2,25 @@ import pytest
 import torch
 
 from peplib.datasets import make_loader
-from peplib.diffusion_data import DiffusionDataset, mask_batch
+from peplib.diffusion_data import DiffusionDataset, mask_batch, alpha_linear, mask_probability
 from peplib.tokenizer_diffusion import BOS_ID, EOS_ID, MASK_ID, PAD_ID
 from scripts.check_masking_s4 import measurements
+
+
+def test_masking_probability_schedule():
+    """Probabilité de masquage = 1 - alpha_t, schedule linéaire T70."""
+    assert alpha_linear(0, 50) == 1.0
+    assert alpha_linear(25, 50) == 0.5
+    assert alpha_linear(50, 50) == 0.0
+    assert mask_probability(0, 50) == 0.0
+    assert mask_probability(25, 50) == 0.5
+    assert mask_probability(50, 50) == 1.0
+    with pytest.raises(ValueError):
+        alpha_linear(-1, 50)
+    with pytest.raises(ValueError):
+        alpha_linear(51, 50)
+    with pytest.raises(ValueError):
+        mask_probability(0, 0)
 
 
 def test_frequency():
