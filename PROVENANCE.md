@@ -614,3 +614,34 @@ Les 42 575 séquences du corpus sont couvertes. Une séquence présente dans plu
 - **Variante differee** : couverture **0,70 sur le corpus entier** (K(m)
   tombe a 1 pour m = 10 → dizaines de millions de SW ; reporte, le seuil
   0,70 est mesure exactement par la courbe de fuite).
+
+## Diffusion masquée · Contrôles de données S4
+
+Contrôle local du 30 novembre 2026. Base Git `301835e9e22b812a87eae0dfce9e447433210eef`
+(branche `feat/yassine-tokenizer-mask`, dernier commit `fix(s4): chantier5`).
+Python 3.13.14, PyTorch 2.14.1+cpu, CUDA indisponible.
+
+| Artefact vérifié | SHA-256 des octets |
+|---|---|
+| `data/splits/train_v02.csv` | `f9016bc038ed473870e76e4a849962813ef010ac3079c31e227309aa4349e736` |
+| `data/splits/val_v02.csv` | `f0a17569bf62be16ab931a1f8b47f8c62baad27f509bb62e816aad59f7dbb3a5` |
+| `results/week4/masking_control.csv` | `7d315e35dd9268b567b6e8311c0a59e7d655ba02e52983fb9a8879b60a5f2a7c` |
+| `peplib/tokenizer_diffusion.py` | `98ba72855418c347429037a1e331e857908e654f8d` |
+| `peplib/diffusion_data.py` | `2d039177cc8752499b3d42e9ab7fff05c23d321fe854f2f230157db3b3015a17` |
+| `peplib/audit_week4.py` | `a532d8bca9d1630d796d73b3a9d5a78ae1902778e397f2891a92d7dfcba3d2d4` |
+| `peplib/block_budget.py` | `2786877b0cc22409624441ae34c4ff7ffc3edf7b61d59538e94fe54591d261c9` |
+| `scripts/check_masking_s4.py` | `033a917cad252839650c19262a29cdc78b3272b8754b0f73d9fbb271a664ef5b` |
+| `scripts/check_week4_artifacts.py` | `d1e7e8926588a5019e6245610e460eea8d8492e01e45e53d2ad3e37aa17e9c57` |
+
+Le controle synthetique utilise T = 50, un schedule lineaire, la graine 42 et
+100 000 positions par étape. Le fichier masking_control.csv a été reproduit
+au SHA-256 ci-dessus (normalisation LF). Les effectifs et empreintes train/val
+concordent avec le manifeste v0.2. Le split test est resté ferme.
+
+Configuration d'entrainement S4, SHA-256 canonique du YAML, dates des runs,
+materiel d'entrainement, metriques, manifeste et hashes des checkpoints S4
+sont non disponibles. Les restrictions des sources decrites ci-dessus
+s'appliquent. Les sequences generees et checkpoints restent prives.
+Les donnees publiees ici se limitent aux comptages synthetiques et metadonnees.
+Le [rapport S4](Docs/Semaine4_rapport.md) precise les exclusions de l'audit
+et les validations experimentales restantes.
