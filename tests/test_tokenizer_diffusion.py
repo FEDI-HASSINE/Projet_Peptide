@@ -14,16 +14,27 @@ def test_vocabularies():
 
 
 def test_round_trip_full_train():
+    """Round-trip sur les 38 336 séquences du train, sans BOS ni PAD émis."""
     path = Path(__file__).resolve().parents[1] / "data/splits/train_v02.csv"
     with path.open(encoding="utf-8", newline="") as stream:
         count = 0
         for record in csv.DictReader(stream):
             sequence = record["sequence"]
             ids = s4.encode(sequence)
+            # encode n'émet jamais PAD, BOS ni MASK
             assert s4.MASK_ID not in ids
-            assert s4.decode([*ids, s4.PAD_ID]) == s3.decode(s3.encode(sequence)) == sequence
+            assert s4.PAD_ID not in ids
+            assert s4.BOS_ID not in ids
+            assert s4.decode(ids) == s3.decode(s3.encode(sequence)) == sequence
             count += 1
         assert count == 38336
+
+
+def test_encode_length_limits():
+    """50 résidus = 51 identifiants (résidus + EOS), 51 résidus rejetés."""
+    assert len(s4.encode("A" * 50)) == 51
+    with pytest.raises(ValueError):
+        s4.encode("A" * 51)
 
 
 @pytest.mark.parametrize("ids", [[21, 23, 22], [21, 22, 1], [21], [21, 20, 22]])

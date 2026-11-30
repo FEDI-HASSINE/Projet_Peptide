@@ -8,23 +8,27 @@ VOCAB = {token: i for i, token in enumerate((*AA_LIST, "<PAD>", "<BOS>", "<EOS>"
 
 
 def encode(sequence: str) -> list[int]:
-    """Encode une séquence propre entre BOS et EOS."""
+    """Encode une séquence propre : résidus puis EOS (sans BOS).
+
+    BOS reste réservé (identifiant 21) mais n'est jamais émis. Les séquences
+    de diffusion contiennent exactement les résidus suivis de EOS.
+    """
     if len(sequence) > MAX_RESIDUES:
         raise ValueError("Séquence trop longue")
     try:
-        return [BOS_ID, *(VOCAB[letter] for letter in sequence), EOS_ID]
+        return [VOCAB[letter] for letter in sequence] + [EOS_ID]
     except KeyError as exc:
         raise ValueError("Résidu hors alphabet") from exc
 
 
 def decode(ids) -> str:
-    """Décode une séquence complète, éventuellement paddée à droite."""
+    """Décode une séquence complète : résidus + EOS, éventuellement paddée."""
     ids = list(ids)
     while ids and ids[-1] == PAD_ID:
         ids.pop()
-    if len(ids) < 2 or ids[0] != BOS_ID or ids[-1] != EOS_ID:
-        raise ValueError("BOS et EOS attendus")
-    residues = ids[1:-1]
+    if len(ids) < 2 or ids[-1] != EOS_ID:
+        raise ValueError("EOS attendu, BOS et PAD exclus")
+    residues = ids[:-1]
     if len(residues) > MAX_RESIDUES or any(i not in range(20) for i in residues):
         raise ValueError("Séquence de résidus invalide")
     return "".join(AA_LIST[i] for i in residues)
