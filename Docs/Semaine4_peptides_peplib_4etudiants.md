@@ -2,7 +2,7 @@
 
 **Groupe : 4 étudiants (3 développeurs + 1 chef/coordinateur)**
 **Encadrement : A. Ben Abdallah, ISIMS**
-**Phase C du plan annuel (mois 4), version peptides — tâches T69–T88**
+**Phase C du plan annuel (mois 4), version peptides — tâches T69–T89**
 
 ---
 
@@ -59,8 +59,8 @@ Chaque fonction et chaque test est relu par un autre étudiant que son auteur. L
 | Rôle | Responsabilités | Tâches principales |
 |------|----------------|--------------------|
 | **Yassine Achour — Données** | Vocabulaire de diffusion, chargeur et masquage, démasquage par blocs, mémorisation, provenance | T71, T72, T79, T83, T87 |
-| **Youssef Jarraya — Modèles** | Schedule et matrices `Q_t`, Transformer bidirectionnel, NELBO, entraînement, échantillonnage ancestral | T73, T75, T76, T78, T81 |
-| **Sofiene Ouanes — Évaluation** | Référence ELBO indépendante, vérification de la borne, inpainting, métriques communes, inspection qualitative | T74, T77, T80, T82, T85 |
+| **Youssef Jarraya — Modèles** | Matrices `Q_t` (absorbante et uniforme), Transformer bidirectionnel, perte hybride, entraînement, échantillonnage ancestral, ablation `Q_t` | T73, T75, T76, T78, T81, T89 |
+| **Sofiene Ouanes — Évaluation** | Référence ELBO indépendante, vérification de la borne, inpainting, métriques communes, inspection qualitative, lecture de l'ablation `Q_t` | T74, T77, T80, T82, T85, T89 |
 | **Moi — Chef / Coordinateur** | Clôture S3, protocole gelé, audit d'équité du budget, test unique, rapport, tag | T69, T70, T84, T86, T87, T88 |
 
 ---
@@ -72,7 +72,7 @@ data/splits/                   # INCHANGÉ : train_v02.csv (38 336), val_v02.csv
                                # test_v02.csv (2 144) — aucune régénération cette semaine
 peplib/tokenizer.py            # INCHANGÉ, V = 23 (test de non-régression obligatoire)
 peplib/tokenizer_diffusion.py  # V_diff = 24, MASK_ID = 23, encode/decode round-trip
-peplib/diffusion.py            # alpha_t, Q_t, forward, posterior, w_t, NELBO
+peplib/diffusion.py            # alpha_t, Q_t (absorbante + uniforme), Q_bar, forward, posterior, NELBO
 peplib/diffusion_data.py       # mask_batch, tirage de t, masquage restreint
 peplib/models/bidirectional.py # Transformer sans masque causal + embedding de temps
 peplib/diffusion_sampling.py   # ancestral, blocs, inpainting
@@ -100,16 +100,16 @@ results/week4/                 # runs.csv, generation_summary.csv, figures, hash
 **3.** Le coordinateur seul merge, `pytest` vert sur Python 3.11 **et** 3.14.
 **4.** Une seule nouveauté à la fois : vocabulaire testé avant chargeur, chargeur testé avant modèle, ELBO jouet validée avant tout run long.
 
-### Roadmap séquentielle des tâches T69–T88
+### Roadmap séquentielle des tâches T69–T89
 
 1. **Moi — T69** : clôture S3 (artefacts commités, tag `v0.3`, seuil du rapport corrigé)
    → **Tous — T70** : protocole diffusion vs AR, gelé et signé
    → **Yassine — T71** : `V_diff = 24` + `[MASK]`, non-régression sur `V = 23`
-   → **Youssef — T73** : schedule, `Q_t`, forward, posterior, poids
+   → **Youssef — T73** : `Q_t` D3PM (absorbante + uniforme), `Q̄_t`, forward, posterior
    → **Sofiene — T74** : référence ELBO indépendante sur cas jouet
    → **Yassine — T72** : chargeur `mask_batch`, règles de masquage
    → **Youssef — T75** : Transformer bidirectionnel + temps
-   → **Youssef — T76** : NELBO pondérée + boucle d'entraînement
+   → **Youssef — T76** : perte hybride `NELBO + λ·CE` + boucle d'entraînement
    → **Sofiene — T77** : vérification `NELBO ≥ NLL` sur jouet
    → **Youssef — T78** : échantillonnage ancestral
    → **Yassine — T79** : démasquage par blocs
@@ -122,10 +122,11 @@ results/week4/                 # runs.csv, generation_summary.csv, figures, hash
    → **Moi — T86** : test ouvert une seule fois
    → **Moi + Tous — T87** : rapport, figures, provenance, manifeste
    → **Tous — T88** : relance bit-à-bit, relectures, tag `v0.4`, répétition
+   → **Youssef + Sofiene — T89** : ablation `Q_t` uniforme contre absorbante et réglage de `λ` (validation uniquement)
 
 ---
 
-## 4. Liste des tâches (T69–T88) avec détails techniques
+## 4. Liste des tâches (T69–T89) avec détails techniques
 
 ### A. Clôture de la semaine 3 et socle
 
@@ -176,18 +177,46 @@ Nouveau module `peplib/tokenizer_diffusion.py` :
 
 ### B. Processus forward, modèle et perte
 
-**T73 — Schedule, matrices de transition, forward, posterior**
-`peplib/diffusion.py`, sans réseau de neurones, entièrement testable :
+**T73 — Matrices de transition D3PM (absorbante et uniforme), forward, posterior**
+`peplib/diffusion.py`, sans réseau de neurones, entièrement testable. Cadre de
+référence : Austin et al., *Structured Denoising Diffusion Models in Discrete
+State-Spaces* (D3PM), NeurIPS 2021. La diffusion masquée de la première version
+de cette spec n'est que le **cas absorbant** de ce cadre.
 
 - `alpha(t) = 1 − t/T`, `alpha(0) = 1`, `alpha(T) = 0` ;
-- matrice `Q_t` de taille `V_diff × V_diff` : `Q_t = α_t I + (1 − α_t) 1 e_MASK^T`, avec lignes `PAD` et `BOS` laissées à l'identité ;
-- `q_sample(x0, t)` : applique `Q_t` position par position ;
-- posterior `q(x_{t−1} | x_t, x0)` pour les positions masquées ;
-- poids `w_t = (α_{t−1} − α_t) / (1 − α_t)`, avec `α_0 = 1`.
+- `Q_t` est une matrice `V_diff × V_diff`, produite par une fonction
+  `transition_matrix(kind, alpha_t)` avec **deux variantes** :
+  - `absorbing` : `Q_t = α_t I + (1 − α_t) · 1 · e_MASK^T` ;
+  - `uniform` : `Q_t = α_t I + (1 − α_t) · (1/V_mask) · 1 · 1^T`, la masse étant
+    répartie **uniquement sur les tokens masquables** (les 20 acides aminés et
+    `EOS`), jamais sur `PAD` ni `BOS` ;
+  - dans les deux cas, les lignes et colonnes `PAD` et `BOS` restent l'identité ;
+- `q_sample(x0, t, kind)` : `x_t = x_0 · Q̄_t` avec `Q̄_t = Q_1 ⋯ Q_t`
+  (produit cumulé, recalculé et testé, pas seulement `Q_t`) ;
+- posterior **matriciel** `q(x_{t−1} | x_t, x_0) ∝ q(x_t | x_{t−1}) · q(x_{t−1} | x_0)`
+  pour les positions masquées. Le scalaire `w_t = (α_{t−1} − α_t)/(1 − α_t)` de
+  la version précédente n'est valable que pour `absorbing` : il reste exposé
+  comme raccourci documenté et testé contre le calcul matriciel ;
+- `q(x_t | x_0)` est lu sur `Q̄_t`, pas recalculé à la main dans la perte.
 
-**Justification du schedule linéaire (à écrire dans le rapport) :** le taux de masquage par pas est constant (`1/T`), l'espérance du nombre de positions encore visibles décroît linéairement, donc le coût par pas est constant et `α_T = 0` garantit un départ réellement 100 % masqué. La variante cosinus n'est testée qu'en ablation, jamais dans la comparaison principale.
+**Justification du schedule linéaire (à écrire dans le rapport) :** le taux de
+masquage par pas est constant (`1/T`), l'espérance du nombre de positions encore
+visibles décroît linéairement, donc le coût par pas est constant et `α_T = 0`
+garantit un départ réellement 100 % masqué. La variante cosinus n'est testée
+qu'en ablation, jamais dans la comparaison principale.
 
-**Validation :** toutes les lignes de `Q_t` somment à 1 ; `Q_t[MASK, MASK] = 1` (absorbant) ; `Q_t[PAD]` et `Q_t[BOS]` sont des lignes de l'identité ; `q_sample` à `t = 0` renvoie `x0` **inchangé** (test d'égalité stricte).
+**Justification du choix de `Q_t` (à écrire dans le rapport) :** sur des
+protéines, la littérature D3PM (Villegas-Morcillo et al., *J. Cheminform.* 18:1,
+2025) rapporte que le schedule **absorbant** donne les meilleurs résultats,
+devant l'uniforme. La variante gaussienne discrète et le voisinage d'embedding
+n'ont pas de sens sur un alphabet non ordonné : elles sont écartées, avec cette
+raison écrite, pas oubliées.
+
+**Validation :** toutes les lignes de `Q_t` somment à 1 à `1e-12` pour les deux
+variantes ; `Q_t[MASK, MASK] = 1` (absorbant) ; en `uniform`, aucune masse vers
+`PAD`/`BOS` ; `Q_t[PAD]` et `Q_t[BOS]` sont des lignes de l'identité ; `Q̄_t`
+vérifié par produit explicite pour `t = 1, 2, 3` ; `q_sample` à `t = 0` renvoie
+`x0` **inchangé** (test d'égalité stricte).
 
 **T74 — Référence ELBO indépendante sur cas jouet**
 Sofiene écrit, **sans lire l'implémentation de Youssef**, le calcul du NELBO d'un cas jouet :
@@ -208,20 +237,37 @@ Le résultat est comparé à `peplib/diffusion.py` à `1e-12`. C'est un **juge i
 
 **Validation :** test de **bidirectionnalité** (l'inverse du test de causalité de S3) : modifier le token en position `j` doit modifier les logits en position `i < j`. Un test qui vérifierait la causalité ici serait le signe d'un masque oublié ou mal retiré. Test complémentaire : les logits changent quand `t` change (l'embedding de temps est actif).
 
-**T76 — NELBO pondérée et boucle d'entraînement**
-Perte sur un batch :
+**T76 — Perte hybride D3PM et boucle d'entraînement**
+Perte sur un batch, exactement celle de D3PM (Austin et al. 2021) :
 
 ```
-L = moyenne sur les séquences de [ w_t · Σ_{i ∈ masqués} −log p_θ(x0_i | x_t) ]
+L = L_NELBO + λ · L_CE
+L_NELBO = moyenne sur les séquences de [ w_t · Σ_{i ∈ masqués} −log p_θ(x0_i | x_t) ]
+L_CE    = moyenne sur les séquences de [ Σ_{i ∈ positions valides} −log p_θ(x0_i | x_t) ]
 ```
 
 - `w_t = 1/t` avec le schedule linéaire (cas particulier de la formule générale) ;
-- `PAD` et `BOS` exclus de la somme par `ignore_index` ;
-- gradient clipping à 1,0 ; early stopping sur le **NELBO de validation**, patience 5 ; meilleur checkpoint restauré ;
-- `runs.csv` étendu : `T`, `schedule`, `nelbo_val`, `n_params`, `elapsed_s`, `git_commit`, `config_sha256` ;
-- correction du défaut connu de S3 : `best_epoch` n'était pas restauré en reprise (il restait à 0 dans les logs).
+- le terme `L_CE` porte sur **toutes les positions valides** (résidus + `EOS`),
+  pas seulement les masquées : c'est la définition du papier. Le restreindre aux
+  positions masquées est une variante, à traiter en ablation si elle est testée ;
+- `λ` est un hyperparamètre **réglé sur validation uniquement**, consigné dans
+  `runs.csv` et dans la config. Valeur de départ : `λ = 0,001` (celle du papier
+  pour le texte), puis recherche grossière sur `{0 ; 0,001 ; 0,01}` **avant** le
+  gel de dimanche soir ;
+- `λ = 0` doit reproduire exactement le NELBO pur : c'est un test ;
+- `PAD` et `BOS` exclus des deux termes par `ignore_index` ;
+- gradient clipping à 1,0 ; early stopping sur le **NELBO de validation**,
+  patience 5 ; meilleur checkpoint restauré ;
+- `runs.csv` étendu : `T`, `transition`, `lambda_ce`, `schedule`, `nelbo_val`,
+  `nelbo_val_per_token`, `n_params`, `elapsed_s`, `git_commit`, `config_sha256` ;
+- correction du défaut connu de S3 : `best_epoch` n'était pas restauré en reprise
+  (il restait à 0 dans les logs).
 
-**Validation :** sur-apprentissage d'un mini-batch (NELBO → proche de 0) ; invariance au padding ; deux runs CPU identiques donnent les mêmes pertes ; reprise d'un run interrompu redonne la même trajectoire.
+**Validation :** `λ = 0` redonne le NELBO à `1e-12` près ; `λ > 0` fait baisser la
+CE d'entraînement sans faire exploser le NELBO ; sur-apprentissage d'un
+mini-batch (NELBO → proche de 0) ; invariance au padding ; deux runs CPU
+identiques donnent les mêmes pertes ; reprise d'un run interrompu redonne la même
+trajectoire.
 
 ### C. Échantillonnage
 
@@ -296,6 +342,37 @@ Tableau signé par le coordinateur : paramètres, secondes par epoch, temps tota
 **T88 — Reproductibilité et tag**
 Relance bit-à-bit CPU d'une config courte, relectures croisées de toutes les PR, tag `v0.4` poussé, répétition de la réunion.
 
+### F. Ablations D3PM (ajoutées le 1er décembre 2026)
+
+**T89 — Ablation `Q_t` uniforme contre absorbante, et réglage de `λ`**
+Décision de la réunion du 1er décembre : D3PM est le cadre de référence, donc le
+choix de `Q_t` et le poids de la perte auxiliaire deviennent des résultats à
+mesurer, pas des détails d'implémentation.
+
+- **Qui :** Youssef (implémentation et runs), Sofiene (lecture des métriques).
+- **Quoi :**
+  1. entraîner la même architecture avec `transition = absorbing` puis
+     `transition = uniform`, à graine, `T`, budget et nombre d'époques égaux ;
+  2. faire une recherche grossière de `λ ∈ {0 ; 0,001 ; 0,01}` avec la variante
+     absorbante ;
+  3. comparer sur **validation uniquement** : NELBO par token, validité brute,
+     copies exactes, `F_0.7` (200 séquences, Wilson), mémorisation.
+- **Livrable :** `results/week4/ablation_qt.csv` (une ligne par variante et par
+  graine) + une figure `8_ablation_qt.png`.
+- **Règle :** la variante retenue est choisie **avant** le gel de dimanche soir
+  et ne bouge plus. Le choix par défaut, si l'ablation est ambiguë, est
+  `absorbing` — la littérature protéines le donne gagnant.
+- **Coût :** 4 runs courts (2 variantes × 2 graines) + 3 runs de réglage `λ`,
+  soit environ une demi-journée de GPU Colab.
+- **Validation :** chaque ligne de `ablation_qt.csv` porte `transition`,
+  `lambda_ce`, `seed`, `nelbo_val_per_token`, `n_params`, `elapsed_s`,
+  `git_commit` ; la figure est régénérée depuis le CSV.
+
+**Pourquoi cette tâche n'existait pas avant :** la spec initiale ne décrivait que
+le cas absorbant, qui était alors une hypothèse de départ et non un choix à
+justifier. Avec D3PM comme cadre, `Q_t` devient un paramètre du modèle : il doit
+donc être mesuré et tracé.
+
 ---
 
 ## 5. Formules à implémenter
@@ -328,6 +405,8 @@ Relance bit-à-bit CPU d'une config courte, relectures croisées de toutes les P
 |------|------------------|
 | Non-régression vocabulaire | `len(VOCAB) == 23` inchangé ; `V_DIFF == 24` ; round-trip des deux |
 | Matrice `Q_t` | lignes somment à 1 à `1e-12` ; valeurs dans `[0, 1]` ; `Q_t[PAD]` et `Q_t[BOS]` = identité |
+| `Q_t` uniforme (T89) | lignes somment à 1 ; aucune masse vers `PAD`/`BOS` ; `Q̄_t` = produit explicite pour `t = 1, 2, 3` |
+| Perte hybride | `λ = 0` redonne le NELBO à `1e-12` ; `λ > 0` fait baisser la CE sans faire diverger le NELBO |
 | État absorbant | `Q_t[MASK, MASK] = 1` ; sur 10 000 tirages, aucun token masqué ne redevient un acide aminé par le forward |
 | `t = 0` | `q_sample(x0, 0) == x0` exactement ; contribution du pas `t = 0` au NELBO nulle |
 | Fréquences de masquage | `P(masqué) = 1 − α_t` pour chaque `t`, à l'intérieur de l'IC binomial (100 000 tirages) |
@@ -391,7 +470,7 @@ Relance bit-à-bit CPU d'une config courte, relectures croisées de toutes les P
 ## 9. Critères de réussite de la semaine
 
 1. `V = 23` intact, `V_diff = 24` testé, aucun import croisé.
-2. Les lignes de `Q_t` somment à 1 et `MASK` est absorbant, prouvé par test.
+2. Les lignes de `Q_t` somment à 1 pour les deux variantes, `MASK` est absorbant, et `Q̄_t` est vérifié par produit explicite, prouvés par test.
 3. Le NELBO jouet est validé par **deux implémentations indépendantes** à `1e-12`.
 4. `t = 0` renvoie la séquence inchangée, et le rapport dit que cela ne prouve rien sur la qualité.
 5. Trois graines entraînées, NELBO de validation et courbes disponibles.
@@ -462,11 +541,13 @@ python -m scripts.eval_test --lock results/week4/TEST_LOCK_S4.json
 ### `configs/diffusion_masked.yaml`
 
 ```yaml
-# Diffusion discrète masquée — points de départ, à justifier
+# Diffusion discrète D3PM, variante masquée (absorbante) — points de départ, à justifier
 model: diffusion_masked
 vocab: 24                # 20 AA + PAD + BOS + EOS + MASK (V = 23 reste intact)
 T: 50                    # fixé par le protocole T70, ne pas modifier après le premier run
 schedule: linear         # alpha_t = 1 - t/T
+transition: absorbing    # absorbing | uniform  (l'ablation T89 utilise une copie avec uniform)
+lambda_ce: 0.001         # poids de la perte auxiliaire, réglé sur validation (T89)
 embed_dim: 128
 n_heads: 4
 n_layers: 4
@@ -480,7 +561,7 @@ epochs: 40
 patience: 5
 grad_clip: 1.0
 seed: 42
-loss: nelbo
+loss: nelbo_plus_ce      # NELBO + lambda_ce * CE(x0)
 mask_pad: false
 mask_bos: false
 mask_eos: true
@@ -514,7 +595,7 @@ Limite : proxys physico-chimiques, aucune mesure d'activite
 
 Le mois 5 généralise ce qui aura été construit ici. Deux décisions de cette semaine préparent ce passage :
 
-- **`Q_t` est écrite comme une matrice**, pas comme une probabilité codée en dur. Le mois 5 remplacera la matrice de masquage uniforme par des matrices `Q_t` uniforme et guidée par BLOSUM, sans réécrire le processus.
+- **`Q_t` est écrite comme une matrice** et non comme une probabilité codée en dur. Les variantes `absorbing` et `uniform` sont déjà implémentées et comparées en S4 (T89) ; le mois 5 ajoutera la variante **guidée par BLOSUM**, sans réécrire le processus.
 - **Le posterior et le poids `w_t` sont génériques**, dérivés de `α_t`. Le mois 5 introduira le posterior `q(x_{t−1} | x_t, x_0)` complet pour une corruption catégorielle, et la borne variationnelle correspondante.
 
 Le mois 5 ajoutera également Sinkhorn/IPFP discret (potentiels, marges prescrites, domaine logarithmique) et l'étude de convergence. Rien de cela n'est ouvert cette semaine.

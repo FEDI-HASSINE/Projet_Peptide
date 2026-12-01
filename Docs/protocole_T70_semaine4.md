@@ -1,4 +1,4 @@
-# Protocole T70 — Diffusion masquée contre autorégressif (Semaine 4)
+# Protocole T70 — Diffusion discrète (D3PM) contre autorégressif (Semaine 4)
 
 **Statut :** à signer. Ce document est gelé **avant** la première ligne de code
 de modèle de diffusion et avant tout entraînement. Toute modification
@@ -7,7 +7,12 @@ un ajustement silencieux.
 
 **Portée :** fixe les règles de la comparaison unique de la Semaine 4 entre les
 deux familles de modèles. Il ne décrit pas l'implémentation (voir
-`Docs/Semaine4_peptides_peplib_4etudiants.md`, T69–T88).
+`Docs/Semaine4_peptides_peplib_4etudiants.md`, T69–T89).
+
+**Version 2 (1er décembre 2026) :** la diffusion est traitée dans le cadre
+**D3PM** (Austin et al., NeurIPS 2021). La version 1 ne décrivait que le cas
+absorbant ; elle reste lisible dans l'historique Git. Les changements sont
+consignés dans le journal des versions, en fin de document.
 
 ---
 
@@ -29,7 +34,7 @@ sélection de modèle, ni par un réglage d'hyperparamètre.
 | Famille | Modèle | Vocabulaire | Initialisation |
 |---|---|---|---|
 | Autorégressif (référence S3) | LSTM causal, Transformer causal | `V = 23` | from scratch, graine 42/43/44 |
-| Diffusion masquée (S4) | Transformer bidirectionnel, conditionné par `t` | `V_diff = 24` (`MASK = 23`) | from scratch, aucun poids repris de S3 |
+| Diffusion discrète (S4, D3PM) | Transformer bidirectionnel, conditionné par `t` | `V_diff = 24` (`MASK = 23`) | from scratch, aucun poids repris de S3 |
 
 Le vocabulaire de diffusion est un module séparé (`peplib/tokenizer_diffusion.py`) ;
 `len(peplib.tokenizer.VOCAB) == 23` reste un test de non-régression.
@@ -45,6 +50,8 @@ Le vocabulaire de diffusion est un module séparé (`peplib/tokenizer_diffusion.
 | Longueur de travail | **50 résidus + `EOS`**, positions restantes en `PAD` | longueur maximale du corpus, règle unique pour toutes les graines |
 | Positions masquables | 20 acides aminés + `EOS` | `PAD` et `BOS` ne sont jamais masqués ni dans la perte |
 | Paramétrisation | prédire `x_0`, jamais `x_{t−1}` | une seule paramétrisation, testable |
+| Transition `Q_t` | **absorbante** (masquage) pour la comparaison principale ; `uniform` en ablation (T89) | le choix de `Q_t` est un paramètre du modèle D3PM ; sur protéines, l'absorbant est rapporté le plus efficace (Villegas-Morcillo et al. 2025) |
+| Perte | `NELBO + λ·CE(x_0)`, `λ = 0,001` comme point de départ | perte hybride de D3PM ; `λ` est réglé **sur validation**, avant le gel, jamais sur le test |
 | Démasquage | une position à la fois (`K = T`) pour la comparaison principale | aucune approximation cachée ; `K < T` seulement en ablation |
 
 **Règle de génération (gelée) :** on part de 50 positions masquées et d'un
@@ -138,3 +145,15 @@ split test.
 
 **Relecture croisée :** le protocole est signé par au moins un étudiant autre
 que son auteur avant le premier run de diffusion.
+
+---
+
+## Journal des versions
+
+| Version | Date | Changement | Auteur |
+|---|---|---|---|
+| v1 | 30/11/2026 | Première version : diffusion masquée (cas absorbant), `T = 50`, graines 42/43/44, NELBO seul | Fedi Hassine |
+| v2 | 01/12/2026 | Cadre **D3PM** : `Q_t` absorbante (principale) et uniforme (ablation T89), perte hybride `NELBO + λ·CE(x_0)`, `λ` réglé sur validation | Fedi Hassine, décision de réunion avec M. Abdallah |
+
+**Conséquence de la v2 :** la signature porte sur la v2. Aucun run de diffusion
+n'a été lancé sous la v1, donc aucune donnée n'est invalidée par ce changement.

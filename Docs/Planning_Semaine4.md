@@ -26,13 +26,13 @@
 | Matin (avant 11:00) | **Moi** | T69 — Clôture S3 : artefacts Colab commités, tag `v0.3` vérifié, relance depuis `data/raw/`, correction du seuil affiché dans `RAPPORT_SEMAINE3.md` (18,6461 et non 19,49) | `main` propre, rapport S3 cohérent |
 | Matin (Meet 20 min) | **Tous** | T70 — Lecture et signature du **protocole diffusion vs AR** : métriques communes, `T = 50`, graines, budget, critère de succès, règles du test | Protocole commité, relu par un autre étudiant |
 | Matin | **Yassine** | T71 — `peplib/tokenizer_diffusion.py` : `V_diff = 24`, `MASK_ID = 23`, round-trip, test de non-régression sur `V = 23` | Module + tests verts |
-| Matin | **Youssef** | T73 — Schedule `α_t` linéaire, matrices `Q_t` (V×V), forward, posterior, poids `w_t` | `peplib/diffusion.py`, tests de normalisation |
+| Matin | **Youssef** | T73 — Schedule `α_t` linéaire, matrices `Q_t` D3PM (absorbante et uniforme), `Q̄_t`, forward, posterior | `peplib/diffusion.py`, tests de normalisation |
 | Matin | **Sofiene** | T74 — Implémentation de **référence indépendante** du NELBO sur cas jouet (V=3, L=2, T=2), calculée à la main | `tests/reference_elbo.py` (juge de T75) |
 | Après-midi (avant 15:00) | **Yassine** | T72 — Chargeur de diffusion : `mask_batch(x0, t)`, tirage de `t`, `PAD`/`BOS` jamais masqués, `EOS` masquable | `peplib/diffusion_data.py` + tests |
 | Après-midi | **Youssef** | T75 — Transformer **bidirectionnel** + embedding de temps `t`, sans masque causal | `peplib/models/bidirectional.py`, test de bidirectionnalité |
 | Après-midi | **Sofiene** | Relecture croisée de T73 et T74 : la référence et l'implémentation doivent coïncider à 1e-12 | Note de relecture dans la PR |
 | Après-midi | **Moi** | Merge des PR T69–T74 ; vérification que `pytest` passe sur Python 3.11 **et** 3.14 | `main` à jour |
-| Soir | **Youssef** | T76 — Perte NELBO pondérée + boucle d'entraînement (réutilise `train.py`) ; correction du défaut S3 `best_epoch` non restauré en reprise | Entraînement sur 2 epochs de contrôle |
+| Soir | **Youssef** | T76 — Perte hybride `NELBO + λ·CE(x_0)` + boucle d'entraînement (réutilise `train.py`) ; correction du défaut S3 `best_epoch` non restauré en reprise | Entraînement sur 2 epochs de contrôle |
 | Soir | **Sofiene** | Préparation du banc d'évaluation : réutilisation stricte des métriques S3 (validité, copies, `F_0.7`, propriétés) | Script d'évaluation prêt, non lancé |
 | Soir | **Yassine** | Note de passage : ce qui reste, comment lancer un run de diffusion | Note dans la PR |
 
@@ -111,7 +111,7 @@
 | Niveau | Contenu |
 |--------|---------|
 | **Must** | T69–T73, T75, T76, T78, T81, T82, T83, T86, T87, tag `v0.4` |
-| **Should** | T74, T77, T79, T80, T84, T85, ablation `Q_t` uniforme vs absorbante |
+| **Should** | T74, T77, T79, T80, T84, T85, **T89** (ablation `Q_t` uniforme vs absorbante + réglage de `λ`) |
 | **Could** | Ablation `T`, variante de schedule cosinus, variante « blocs gauche→droite », descripteurs T89 |
 | **Won't (cette semaine)** | `Q_t` guidée BLOSUM, Sinkhorn/IPFP, pont de Schrödinger, flow matching, VAE, génération conditionnelle, poids pré-entraînés |
 
@@ -214,8 +214,8 @@ Quatre décisions, avec leur justification et leur effet sur le planning.
 **1. D3PM (Austin et al., NeurIPS 2021) devient le cadre de référence.**
 La spec décrivait déjà le cas particulier « état absorbant » ; D3PM ajoute le
 choix de `Q_t`, la perte hybride `NELBO + λ·CE(x_0)` et la comparaison
-uniforme/absorbante. Effet : T73 réécrit, T75 modifié, ablation ajoutée,
-protocole T70 rouvert et re-signé. Coût ≈ 2,5 jours.
+uniforme/absorbante. Effet : T73 réécrit, T76 modifié, **T89 ajouté**, protocole
+T70 rouvert et re-signé. Coût ≈ 2,5 jours.
 
 **2. Les PLM sont un sujet de culture, pas de code.**
 Aucun poids pré-entraîné n'entre dans le dépôt. Livrable : un état de l'art écrit
