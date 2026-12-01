@@ -111,9 +111,9 @@
 | Niveau | Contenu |
 |--------|---------|
 | **Must** | T69–T73, T75, T76, T78, T81, T82, T83, T86, T87, tag `v0.4` |
-| **Should** | T74, T77, T79, T80, T84, T85 |
-| **Could** | Ablation `T`, variante de schedule cosinus, variante « blocs gauche→droite » |
-| **Won't (cette semaine)** | D3PM catégoriel, `Q_t` guidée BLOSUM, Sinkhorn/IPFP, pont de Schrödinger, flow matching, VAE, génération conditionnelle |
+| **Should** | T74, T77, T79, T80, T84, T85, ablation `Q_t` uniforme vs absorbante |
+| **Could** | Ablation `T`, variante de schedule cosinus, variante « blocs gauche→droite », descripteurs T89 |
+| **Won't (cette semaine)** | `Q_t` guidée BLOSUM, Sinkhorn/IPFP, pont de Schrödinger, flow matching, VAE, génération conditionnelle, poids pré-entraînés |
 
 ---
 
@@ -138,3 +138,114 @@
 - **Aucun chiffre inventé.** Toute valeur publiée vient d'un CSV ou d'un JSON produit par le code du dépôt.
 - **Aucune figure dessinée à la main** : les figures sont régénérées depuis les résultats, jamais retouchées.
 - **Si une tâche bloque**, on le dit au meet suivant (vendredi matin, samedi matin, dimanche soir), pas mardi.
+
+---
+
+## Compréhension commune — ce que chaque membre doit pouvoir expliquer
+
+Cette section existe pour une raison précise : à la réunion, **personne ne lit du
+code**. Chacun explique sa partie en mots simples. Si un mot ci-dessous n'est pas
+clair, la tâche correspondante n'est pas comprise.
+
+**Autorégressif** — le modèle écrit la séquence token par token, de gauche à
+droite, et ne voit que ce qui précède. Conséquence : `L + 1` appels au réseau
+pour une séquence de `L` résidus.
+
+**Diffusion** — le modèle part d'une séquence abîmée et la répare en `T` étapes ;
+à chaque étape il voit toute la séquence. Conséquence : `T` appels, indépendants
+de la longueur.
+
+**État absorbant (masquage)** — un token masqué le reste : le bruit ne fait que
+masquer, c'est le modèle qui restaure. Conséquence : c'est exactement le cas qui
+relie diffusion et *masked language model*.
+
+**Matrice de transition `Q_t`** — le tableau qui dit, à l'étape `t`, avec quelle
+probabilité un token devient autre chose ou devient `MASK`. Choisir `Q_t`, c'est
+choisir le type de diffusion ; c'est le résultat central de D3PM.
+
+**NELBO** — une borne **supérieure** de la perte, en nats par token. Ce n'est pas
+une perplexité : on ne l'exponentie jamais et on ne la compare qu'à une entropie
+croisée.
+
+**Budget** — le nombre d'appels au réseau par séquence : `T` en diffusion, `L + 1`
+en autorégressif. Sans ce chiffre, il n'y a pas de comparaison, seulement deux
+modèles côte à côte.
+
+**PLM** — un gros Transformer pré-entraîné sur des millions de protéines
+(ESM-2, ProtT5). Interdit ici à cause des poids pré-entraînés, mais son objectif
+d'entraînement (MLM) est le même que notre cas absorbant.
+
+**Proxy** — un nombre calculé uniquement depuis la séquence (charge, GRAVY,
+moment hydrophobe) qui ressemble à une propriété biologique sans en être une
+mesure. On écrit « proxy » à chaque fois, sans exception.
+
+**Mémorisation** — le modèle recopie le train au lieu d'inventer. Un bon NELBO
+avec 80 % de copies est un échec, pas un résultat.
+
+**Fuite et test verrouillé** — le test ne sert qu'une fois, à la fin. S'il sert
+plusieurs fois, on choisit indirectement sur lui et tous les chiffres sont faux.
+
+**IC de Wilson** — l'intervalle de confiance d'une proportion sur un petit
+échantillon (200 séquences). On ne compare pas deux pourcentages sans lui.
+
+---
+
+## Justification des choix (à savoir défendre, pas à réciter)
+
+| Choix | Pourquoi | Si on y touche | Qui décide |
+|---|---|---|---|
+| `V_diff = 24`, `MASK = 23` | `V = 23` est utilisé par toutes les baselines S3 ; y ajouter `MASK` casse la comparaison | tous les modèles S3 à réentraîner | Yassine, avec test de non-régression |
+| `T = 50` | coût comparable à `L + 1 ≈ 51` appels de l'autorégressif | la comparaison n'est plus à budget égal | coordinateur, avant le gel |
+| Schedule linéaire | un seul paramètre, coût constant par pas, `alpha_T = 0` garantit un départ 100 % masqué | le cosinus devient une ablation, jamais la comparaison principale | Youssef |
+| Transition absorbante plutôt qu'uniforme | un token masqué reste masqué, donc reconstruction progressive ; sur protéines, le schedule absorbant est le plus efficace (Villegas-Morcillo et al. 2025) | l'uniforme détruit la composition dès les premiers pas | Youssef, ablation à l'appui |
+| `EOS` masquable, `PAD`/`BOS` figés | sinon le modèle apprend du padding et la perte devient artificiellement bonne | perte non comparable, résultats invalides | Yassine |
+| Graines 42 / 43 / 44 | même protocole que la Semaine 3, donc comparable | un écart inférieur à l'écart-type n'est pas un résultat | tous |
+| `F_0.7` sur 200 séquences + Wilson | Smith-Waterman sur tout le train coûte des heures ; 200 est documenté et suffit pour un IC | les chiffres ne sont plus comparables entre runs | Sofiene |
+| NELBO en nats/token | seule quantité qui se compare honnêtement à une entropie croisée | `exp(NELBO)` présenté comme une perplexité est une faute | Sofiene |
+| Écart de paramètres ≤ 5 % | preuve minimale d'équité entre familles | la comparaison est refusée | coordinateur (T84) |
+| Test ouvert une seule fois | anti-triche, y compris involontaire | résultats invalides | coordinateur |
+
+---
+
+## Décisions de la réunion du 1er décembre 2026
+
+Quatre décisions, avec leur justification et leur effet sur le planning.
+
+**1. D3PM (Austin et al., NeurIPS 2021) devient le cadre de référence.**
+La spec décrivait déjà le cas particulier « état absorbant » ; D3PM ajoute le
+choix de `Q_t`, la perte hybride `NELBO + λ·CE(x_0)` et la comparaison
+uniforme/absorbante. Effet : T73 réécrit, T75 modifié, ablation ajoutée,
+protocole T70 rouvert et re-signé. Coût ≈ 2,5 jours.
+
+**2. Les PLM sont un sujet de culture, pas de code.**
+Aucun poids pré-entraîné n'entre dans le dépôt. Livrable : un état de l'art écrit
+et l'explication du lien MLM ↔ diffusion absorbante. Leurs perplexités ne sont
+pas comparables aux nôtres (vocabulaire et corpus différents).
+
+**3. Ajout de propriétés biologiques.**
+D'abord celles calculables sans modèle (indice aliphatique, instabilité,
+aromaticité, coefficient d'extinction, demi-vie, densité de charge). Ensuite,
+séparément, une annotation externe ponctuelle (toxicité, hémolyse,
+allergénicité), jamais dans le pipeline. Toute valeur reste un proxy.
+
+**4. Écart LSTM / Transformer à expliquer, pas à supposer.**
+Mesuré : LSTM 15,3473 ± 0,0423 contre Transformer 15,5527 ± 0,0908, soit
+0,2054 d'écart = 2,9 écarts-types, LSTM meilleur sur 3 graines sur 3. Le
+Transformer a aussi 13,7 % de paramètres en moins. Trois diagnostics à lancer :
+courbe d'apprentissage, budget égal réel, plafond n-gram.
+
+---
+
+## Questions de contrôle (avant la réunion)
+
+Chaque membre doit répondre sans notes. Une question sans réponse = une partie
+non comprise, à retravailler avant mardi.
+
+1. Pourquoi `V_diff = 24` et pas 23 ?
+2. Pourquoi `T = 50` et pas 1000 comme dans le papier D3PM ?
+3. Que se passe-t-il si on masque `PAD` ou `BOS` ?
+4. Pourquoi le NELBO n'est-il pas une perplexité ?
+5. Combien d'appels réseau pour une séquence de 30 résidus, dans chaque famille ?
+6. Qu'est-ce qu'un proxy ? Donne trois exemples et un contre-exemple.
+7. Pourquoi le split test ne s'ouvre-t-il qu'une fois ?
+8. La diffusion peut perdre contre le LSTM : est-ce forcément un bug ? Justifie.
