@@ -1,0 +1,2 @@
+run_id,model,seed,epoch,T,schedule,transition,lambda_ce,nelbo_val,nelbo_val_per_token,train_loss,train_nelbo,train_ce,val_ce,n_params,batch_size,lr,elapsed_s,git_commit,git_sha,git_dirty,config_sha256,device,torch_version,python_version,gpu_name,utc_time
+diff_absorbing_T50_s42,bidirectional,42,1,50,linear,absorbing,0.001,65.457563,2.953233,3.007166,3.004168,2.997904,2.979978,839064,128,0.001,447.33,5a728a9144d0,5a728a9144d0,True,d5a04474ed984ad836a5937760eb4a51b8976a85002298de889143a0ff45011d,cpu,2.14.1+cpu,3.14.2,,2026-12-04T19:21:48Z

@@ -1,0 +1,5 @@
+T,transition,seed,nelbo_val,nelbo_val_per_token,n_forward_calls_eval,sampling_calls_per_seq,elapsed_s
+10,absorbing,42,66.520129,3.007223,17,10,2.249
+25,absorbing,42,67.162181,3.035626,17,25,2.015
+50,absorbing,42,66.024895,2.985126,17,50,2.05
+100,absorbing,42,66.596119,3.010072,17,100,3.181
