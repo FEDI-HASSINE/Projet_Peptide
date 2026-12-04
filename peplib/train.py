@@ -211,10 +211,21 @@ def _run_epoch_val(
 # Checkpoint
 # -----------------------------------------------------------------------
 
-def _save_ckpt(path: Path, model, optimizer, epoch, val_loss, val_pp, cfg, seed):
+def _save_ckpt(
+    path: Path,
+    model,
+    optimizer,
+    epoch,
+    val_loss,
+    val_pp,
+    cfg,
+    seed,
+    best_epoch: int | None = None,
+):
     path.parent.mkdir(parents=True, exist_ok=True)
     torch.save({
         "epoch": epoch,
+        "best_epoch": best_epoch if best_epoch is not None else epoch + 1,
         "model_state": model.state_dict(),
         "optimizer_state": optimizer.state_dict(),
         "val_loss": val_loss,
@@ -224,11 +235,12 @@ def _save_ckpt(path: Path, model, optimizer, epoch, val_loss, val_pp, cfg, seed)
     }, path)
 
 
-def _load_ckpt(path: Path, model, optimizer, device) -> tuple[int, float]:
+def _load_ckpt(path: Path, model, optimizer, device) -> tuple[int, float, int]:
     ckpt = torch.load(path, map_location=device, weights_only=False)
     model.load_state_dict(ckpt["model_state"])
     optimizer.load_state_dict(ckpt["optimizer_state"])
-    return ckpt["epoch"] + 1, ckpt["val_loss"]
+    best_epoch = int(ckpt.get("best_epoch", ckpt["epoch"] + 1))
+    return ckpt["epoch"] + 1, ckpt["val_loss"], best_epoch
 
 
 # -----------------------------------------------------------------------
@@ -338,8 +350,11 @@ def train_model(
     grad_clip     = _cfg(cfg, "train", "grad_clip", default=1.0)
 
     if resume and best_ckpt.exists():
-        start_epoch, best_val_loss = _load_ckpt(best_ckpt, model, optimizer, device)
-        print(f"[train] Reprise depuis epoch {start_epoch} | best_val_loss={best_val_loss:.4f}")
+        start_epoch, best_val_loss, best_epoch = _load_ckpt(best_ckpt, model, optimizer, device)
+        print(
+            f"[train] Reprise depuis epoch {start_epoch} | "
+            f"best_val_loss={best_val_loss:.4f} | best_epoch={best_epoch}"
+        )
 
     # --- Boucle d'entrainement ---
     first_epoch_time: float | None = None
@@ -382,7 +397,7 @@ def train_model(
         # Checkpoint epoch
         _save_ckpt(
             ckpt_dir / f"epoch_{epoch+1:03d}.pt",
-            model, optimizer, epoch, val_loss, val_pp, cfg, seed,
+            model, optimizer, epoch, val_loss, val_pp, cfg, seed, best_epoch,
         )
 
         # Best model
@@ -390,7 +405,7 @@ def train_model(
             best_val_loss = val_loss
             best_epoch    = epoch + 1
             no_improve    = 0
-            _save_ckpt(best_ckpt, model, optimizer, epoch, val_loss, val_pp, cfg, seed)
+            _save_ckpt(best_ckpt, model, optimizer, epoch, val_loss, val_pp, cfg, seed, best_epoch)
             print(f"[train]   >> best model sauve (val_pp={val_pp:.2f})")
         else:
             no_improve += 1

@@ -1,0 +1,36 @@
+# configs/diffusion_base.yaml -- Transformer bidirectionnel, diffusion masquee S4 (T76)
+model:
+  type: bidirectional
+  vocab_size: 24
+  d_model: 128
+  n_heads: 4
+  n_layers: 4
+  d_ff: 512
+  dropout: 0.1
+  max_len: 51
+
+diffusion:
+  T: 50
+  schedule: linear
+  transition: absorbing
+  lambda_ce: 0.001
+
+train:
+  seed: 42
+  batch_size: 128
+  max_epochs: 30
+  optimizer: adamw
+  lr: 0.001
+  weight_decay: 0.01
+  grad_clip: 1.0
+  warmup_steps: 200
+  early_stopping:
+    metric: nelbo_val
+    patience: 5
+  checkpoints_dir: checkpoints/diffusion
+  results_dir: results/week4
+
+data:
+  train: data/splits/train_v02.csv
+  val:   data/splits/val_v02.csv
+  max_len: 50

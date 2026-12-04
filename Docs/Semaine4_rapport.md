@@ -119,3 +119,98 @@ Le SHA-256 publié porte sur les octets UTF-8 avec fins de ligne LF.
 
 Le contrôle ciblé couvre les trois fichiers de tests S4. Aucun accès au split
 test n'est effectué. Aucun chiffre non mesuré n'est publié.
+
+---
+
+## Modèle et processus D3PM (Youssef Jarraya — T73, T75, T76, T78)
+
+### 1. Processus forward, matrices `Q_t` et posterior (T73)
+
+Le module `peplib/diffusion.py` implémente le cadre D3PM (Austin et al., 2021)
+avec le schedule linéaire $\alpha_t = 1 - t/T$ (`T = 50`, $\bar{\alpha}_0 = 1$,
+$\bar{\alpha}_T = 0$) :
+
+- **Variante absorbante (`transition: absorbing`, principale) :**
+  $Q_t = \alpha_t I + (1 - \alpha_t) \mathbf{1} e_{\mathrm{MASK}}^\top$ sur les
+  21 jetons masquables (20 acides aminés + `EOS`). `MASK` est absorbant
+  ($Q_t[\mathrm{MASK}, \mathrm{MASK}] = 1$) et les lignes/colonnes `PAD` (20) et
+  `BOS` (21) restent l'identité.
+- **Variante uniforme (`transition: uniform`, ablation T89) :** masse uniforme
+  répartie uniquement sur les 21 jetons masquables, avec zéro masse vers `PAD`,
+  `BOS` ou `MASK`.
+- **Produits cumulés $\bar{Q}_t$ et posterior :** `build_Qbar_matrices` calcule
+  $\bar{Q}_t = Q_1 \cdots Q_t$ (vérifié à $10^{-12}$ en `float64` pour
+  $t = 1, 2, 3$), `q_sample(x_0, 0)` renvoie $x_0$ strictement inchangé, et
+  `q_posterior_matrix` coïncide à $10^{-12}$ avec la formule analytique
+  `q_posterior_probs` pour le cas absorbant.
+- **Justification du schedule et de `Q_t` :** le schedule linéaire assure un
+  taux de masquage constant par pas ($1/T$) et $\bar{\alpha}_T = 0$ garantit un
+  état initial 100 % masqué. La transition absorbante est retenue comme choix
+  principal car les résidus révélés restent stables (sans bruitage uniforme
+  détruisant la composition dès les premiers pas).
+
+### 2. Transformer bidirectionnel et conditionnement temporel (T75)
+
+`peplib/models/bidirectional.py` (`BidirectionalTransformer`) reprend la base du
+Transformer de S3 **sans masque causal** (attention bidirectionnelle complète),
+avec embeddings appris de tokens (`V_diff = 24`) et de positions (`max_len = 51`),
+projection sinusoïdale du pas `t` (`Linear -> SiLU -> Linear`) et masque de
+padding `src_key_padding_mask` (`PAD_ID = 20`).
+
+- **Budget paramètres (T84) :** `839 192` paramètres (`max_len=52`) ou `839 064`
+  (`max_len=51`), contre `802 967` pour le `CausalTransformer` S3, soit un écart
+  de **+4,50 % à +4,51 %** ($\le 5\,\%$).
+
+### 3. Perte hybride D3PM, reprise et traçabilité (T76, T81)
+
+`peplib/diffusion_train.py` réutilise `peplib/train.py` et
+`peplib/tokenizer_diffusion.py` (longueur fixe 51 = 50 résidus + `EOS`, sans
+`BOS`). La perte hybride vaut :
+
+$$\mathcal{L} = \mathcal{L}_{\mathrm{NELBO}} + \lambda \cdot \mathcal{L}_{\mathrm{CE}}, \qquad
+w_t = T \cdot \frac{\bar{\alpha}_{t-1} - \bar{\alpha}_t}{1 - \bar{\alpha}_t} = \frac{T}{t}$$
+
+Le facteur $T$ dans $w_t$ compense le tirage uniforme $t \sim \mathcal{U}\{1,\dots,T\}$
+afin que $\mathcal{L}_{\mathrm{NELBO}}$ (sommé sur les positions masquées et
+divisé par le nombre de tokens valides, en nats/token) reste une borne supérieure
+de la NLL. `PAD` et `BOS` sont exclus des deux termes. La reprise (`--resume`)
+restaure désormais `best_epoch`, `no_improve`, l'état du scheduler et les états
+RNG (`cpu_rng_state`, `loader_rng_state`), corrigeant le défaut S3 dans
+`peplib/train.py` et `peplib/diffusion_train.py`.
+
+### 4. Échantillonnage ancestral exact (T78)
+
+`peplib/diffusion_sampling.py` part de `x_T = [MASK] * 51`, interdit `PAD`, `BOS`
+et `MASK` (`-inf` sur les logits), tire $\hat{x}_0 \sim \mathrm{softmax}(\text{logits}/T)$
+avec un `torch.Generator` seedé, révèle selon $r_t = (\bar{\alpha}_{t-1} - \bar{\alpha}_t)/(1 - \bar{\alpha}_t)$
+($r_1 = 1$), ne re-masque jamais les tokens révélés, et tronque au premier `EOS`
+(une séquence sans `EOS` est comptée invalide).
+
+### 5. Résultats locaux CPU (contrôle, reproductibilité, ablation `T`)
+
+Cette machine étant dépourvue de GPU (`cuda: False`, ~7,5 min/époque sur CPU),
+les campagnes complètes 30 époques × 3 graines (`42, 43, 44`) sont préparées
+pour Colab GPU (`notebooks/NB04_colab_diffusion.ipynb`, `scripts/run_diffusion_seeds.py`).
+Les vérifications locales mesurées sur CPU sont :
+
+- **Run de contrôle CPU (`configs/diffusion_control.yaml`, graine 42, époque 1) :**
+  `train_loss = 3,007166`, `train_nelbo = 3,004168`, `nelbo_val_per_token = 2,953233`,
+  `nelbo_val = 65,457563`, `elapsed_s = 447,33 s` (`results/week4/control/runs.csv`).
+- **Reproduction bit-à-bit CPU (`scripts/verify_cpu_repro.py`, 512 lignes, 2 époques, graine 42) :**
+  pertes strictement identiques (`3,568119` et `3,361218` en train ; `3,345225` et
+  `3,221035` en `nelbo_val_per_token`) et `max_weight_diff = 0.0` (`results/week4/cpu_repro_check.csv`).
+- **Ablation `T` sur validation uniquement (`scripts/run_ablation_T.py`, checkpoint époque 1) :**
+
+| `T` | `nelbo_val` (seq) | `nelbo_val_per_token` | Appels réseau / séq | Temps éval (s) |
+|---:|---:|---:|---:|---:|
+| 10 | 66,520129 | 3,007223 | 10 | 2,249 |
+| 25 | 67,162181 | 3,035626 | 25 | 2,015 |
+| 50 | 66,024895 | 2,985126 | 50 | 2,050 |
+| 100 | 66,596119 | 3,010072 | 100 | 3,181 |
+
+- **Manifeste et figures :** `results/week4/checkpoints_sha256.csv` vérifié par
+  `scripts/verify_week4_runs.py` (3 fichiers du contrôle local), courbes dans
+  `results/week4/visuals/nelbo_train_val.png` et `results/week4/visuals/ablation_T.png`.
+- **Relance complète 3 graines sur GPU Colab :** exécuter `notebooks/NB04_colab_diffusion.ipynb`
+  (ou `python -m scripts.run_diffusion_seeds --config configs/diffusion_masked.yaml --seeds 42 43 44`),
+  puis `python -m scripts.verify_week4_runs --runs-csv results/week4/runs.csv --config configs/diffusion_masked.yaml --checkpoints-dir checkpoints/diffusion`.
