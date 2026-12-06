@@ -1,0 +1,2 @@
+reference,metric,threshold,n_eligible,n_excluded,hits,fraction,wilson95_low,wilson95_high
+val_v02/train_v02,best_min,0.9,297,1798,0,0.0,0.0,0.012769047310675654

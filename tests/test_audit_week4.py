@@ -45,6 +45,14 @@ def test_prefilter_recovers_high_identity_pairs():
         assert (i, i) in candidates, f"paire {i} manquee par le prefiltre"
 
 
+def test_missing_annotation_or_flag_yields_only_empty_aggregates():
+    records = pd.DataFrame({"sequence": ["A", "C"], "toxin_flag": [None, False]})
+    registry = pd.DataFrame({"sequence": ["A"], "toxicity_status": ["not_flagged_by_uniprot"]})
+    report = memorization_report(records, ["A"], registry)
+    assert report == {"n_eligible": 0, "n_excluded": 2, "n_ge_90": 0,
+                      "fraction_ge_90": None, "wilson_95": None, "identity_deciles": [0] * 11}
+
+
 @pytest.mark.parametrize("k", [5, 10, 25, 50])
 def test_measured_calls(k):
     toy = torch.nn.Identity()
