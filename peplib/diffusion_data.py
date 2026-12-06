@@ -43,10 +43,10 @@ class DiffusionDataset(Dataset):
 
 def alpha_linear(t: int, T: int) -> float:
     """Schedule linéaire du protocole T70 : alpha_t = 1 - t/T."""
-    if type(t) is not int or not 0 <= t <= T:
-        raise ValueError("t doit être un entier entre 0 et T")
     if type(T) is not int or T < 1:
         raise ValueError("T doit être un entier positif")
+    if type(t) is not int or not 0 <= t <= T:
+        raise ValueError("t doit être un entier entre 0 et T")
     return 1.0 - t / T
 
 

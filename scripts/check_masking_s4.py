@@ -1,5 +1,7 @@
 """Contrôle T72 sur des identifiants jouets. CSV sur stdout."""
+import argparse
 import csv
+from pathlib import Path
 import sys
 
 from scipy.stats import binom
@@ -23,9 +25,20 @@ def measurements():
                    expected=p, low=int(low), high=int(high), passed=int(low) <= hits <= int(high))
 
 
-if __name__ == "__main__":
-    rows = list(measurements())
-    writer = csv.DictWriter(sys.stdout, fieldnames=rows[0], lineterminator="\n")
+def write_rows(stream, rows):
+    writer = csv.DictWriter(stream, fieldnames=rows[0], lineterminator="\n")
     writer.writeheader()
     writer.writerows(rows)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, help="CSV UTF-8 avec fins de ligne LF")
+    args = parser.parse_args()
+    rows = list(measurements())
+    if args.output is None:
+        write_rows(sys.stdout, rows)
+    else:
+        with args.output.open("w", encoding="utf-8", newline="") as stream:
+            write_rows(stream, rows)
     sys.exit(int(not all(row["passed"] for row in rows)))
