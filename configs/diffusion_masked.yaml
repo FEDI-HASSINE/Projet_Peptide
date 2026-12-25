@@ -1,0 +1,36 @@
+# configs/diffusion_masked.yaml -- Diffusion discrete D3PM, variante absorbante (T70/T76/T81)
+model:
+  type: bidirectional
+  vocab_size: 24        # V_DIFF : 20 AA=0..19, PAD=20, BOS=21, EOS=22, MASK=23
+  d_model: 128
+  n_heads: 4
+  n_layers: 4
+  d_ff: 512
+  dropout: 0.1
+  max_len: 51           # 50 residus + EOS (sans BOS)
+
+diffusion:
+  T: 50                 # fixe par le protocole T70
+  schedule: linear      # alpha_t = 1 - t/T
+  transition: absorbing # absorbing | uniform
+  lambda_ce: 0.001      # poids de la perte auxiliaire CE(x0)
+
+train:
+  seed: 42
+  batch_size: 128
+  max_epochs: 30
+  optimizer: adamw
+  lr: 0.001
+  weight_decay: 0.01
+  grad_clip: 1.0
+  warmup_steps: 200
+  early_stopping:
+    metric: nelbo_val
+    patience: 5
+  checkpoints_dir: checkpoints/diffusion
+  results_dir: results/week4
+
+data:
+  train: data/splits/train_v02.csv
+  val:   data/splits/val_v02.csv
+  max_len: 50

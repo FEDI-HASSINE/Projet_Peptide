@@ -651,33 +651,67 @@ Contenu et limites :
   Les fichiers de poids ne sont pas distribués (stockage Drive privé) ; seules
   leurs empreintes sont publiées.
 
-## Diffusion masquée · Contrôles de données S4
+## Diffusion masquée · Vérification du 6 décembre 2026
 
-Contrôle local du 30 novembre 2026. Base Git `301835e9e22b812a87eae0dfce9e447433210eef`
-(branche `feat/yassine-tokenizer-mask`, dernier commit `fix(s4): chantier5`).
-Python 3.13.14, PyTorch 2.14.1+cpu, CUDA indisponible.
+Audit local à 14:25 UTC sur la base `ca65e70c09c4d833344e83e7ab470045d3dba5ce`, Windows AMD64, CPU AMD Family 25 Model 80, Python 3.13.14, PyTorch 2.14.1+cpu. Les révisions des expériences et leur matériel figurent séparément ci-dessous. Les tableaux remplacent les empreintes S4 publiées le 30 novembre, dont une empreinte de tokenizer tronquée et une empreinte de masquage qui ne correspondait pas au CSV versionné.
 
-| Artefact vérifié | SHA-256 des octets |
+| Artefact | SHA-256 des octets contrôlés |
 |---|---|
-| `data/splits/train_v02.csv` | `f9016bc038ed473870e76e4a849962813ef010ac3079c31e227309aa4349e736` |
-| `data/splits/val_v02.csv` | `f0a17569bf62be16ab931a1f8b47f8c62baad27f509bb62e816aad59f7dbb3a5` |
-| `results/week4/masking_control.csv` | `7d315e35dd9268b567b6e8311c0a59e7d655ba02e52983fb9a8879b60a5f2a7c` |
-| `peplib/tokenizer_diffusion.py` | `98ba72855418c347429037a1e331e857908e654f8d` |
-| `peplib/diffusion_data.py` | `2d039177cc8752499b3d42e9ab7fff05c23d321fe854f2f230157db3b3015a17` |
-| `peplib/audit_week4.py` | `a532d8bca9d1630d796d73b3a9d5a78ae1902778e397f2891a92d7dfcba3d2d4` |
-| `peplib/block_budget.py` | `2786877b0cc22409624441ae34c4ff7ffc3edf7b61d59538e94fe54591d261c9` |
-| `scripts/check_masking_s4.py` | `033a917cad252839650c19262a29cdc78b3272b8754b0f73d9fbb271a664ef5b` |
-| `scripts/check_week4_artifacts.py` | `d1e7e8926588a5019e6245610e460eea8d8492e01e45e53d2ad3e37aa17e9c57` |
+| Train v02, 38 336 lignes | `f9016bc038ed473870e76e4a849962813ef010ac3079c31e227309aa4349e736` |
+| Validation v02, 2 095 lignes | `f0a17569bf62be16ab931a1f8b47f8c62baad27f509bb62e816aad59f7dbb3a5` |
+| Registre v02, données privées du contrôle | `171f150b7a41871c2d10b762756d8cf7ed1aae4fbbd69981557ec6056180d314` |
+| `results/week2/fuite.csv` au commit `3f40533560f3b9f3f46a3693f714360c1d4836e2` | `5e16324021c9f1d74ebc9e6dd8fd2cf8e2d3546f6064c65f789ed2ca899d64af` |
+| `results/week4/validation_reference.csv`, jointure sur la validation | `d41ade29d35c45a5eb15443535f811b0804a3fe68ed90d2969b21a7ba9bc892f` |
+| `results/week4/masking_control.csv`, identifiants synthétiques, graine 42, T = 50 | `6e427b91c87b8c100be56604621bb22390e1dcbba045f2668ea383de2d9e53ff` |
+| `results/week4/visuals/1_schedule_masquage.png`, issue du CSV précédent | `b21d099900e3d1044e0422a20b3eea40894b5861c97b03a3a0f5c17b33005033` |
+| `results/week4/visuals/courbes_s3_validation.png`, reconstruite depuis les 30 lignes S3 | `4c5717049cf5a1136ad9cff897457b27f8eb162ff788a78bc55e1b741218a754` |
 
-Le controle synthetique utilise T = 50, un schedule lineaire, la graine 42 et
-100 000 positions par étape. Le fichier masking_control.csv a été reproduit
-au SHA-256 ci-dessus (normalisation LF). Les effectifs et empreintes train/val
-concordent avec le manifeste v0.2. Le split test est resté ferme.
+Le commit `2db2d3f` identifie les scripts de Yassine et les quatre artefacts S4 de cette vérification (deux CSV, deux figures). Leurs empreintes figurent ci-dessus.
 
-Configuration d'entrainement S4, SHA-256 canonique du YAML, dates des runs,
-materiel d'entrainement, metriques, manifeste et hashes des checkpoints S4
-sont non disponibles. Les restrictions des sources decrites ci-dessus
-s'appliquent. Les sequences generees et checkpoints restent prives.
-Les donnees publiees ici se limitent aux comptages synthetiques et metadonnees.
-Le [rapport S4](Docs/Semaine4_rapport.md) precise les exclusions de l'audit
-et les validations experimentales restantes.
+### Contrôle D3PM de Youssef dans la PR 29
+
+Révision auditée `be4684db46477cbb9dd3706b6990eacc10985871`. Une seule ligne d’époque dans `control/runs.csv`, graine 42, T = 50, linéaire, transition absorbante, λ = 0,001, batch 128, lr = 0,001, 839 064 paramètres. NELBO validation 2,953233 nats/token, temps consigné 447,33 s. Le run rapporte 2026-12-04T19:21:48Z, CPU, Python 3.14.2, PyTorch 2.14.1+cpu et Git `5a728a9144d0` avec modifications locales. Le commit seul ne reconstitue donc pas le code exact du run. La configuration de contrôle prévoit jusqu’à deux époques. La seconde n’apparaît pas dans ce CSV.
+
+| Source PR 29 | SHA-256 |
+|---|---|
+| `configs/diffusion_control.yaml`, octets Git | `88ac84009065e90fb6bbb7605e79ff8b13b041dee6717eb2a5cc045b70a43408` |
+| Même config, YAML canonique, concorde avec le run | `d5a04474ed984ad836a5937760eb4a51b8976a85002298de889143a0ff45011d` |
+| `configs/diffusion_masked.yaml`, octets Git | `4ec00324a829fd308b4bd7ea05218bc8d563c3c60e621418466708bbd97a9cc9` |
+| `configs/diffusion_uniform.yaml`, octets Git | `c92a26b93b70c5151b0ba9fb07931ce0bc0965b65cb0cf4d734558c80e04935d` |
+| `results/week4/control/runs.csv`, octets Git | `3d0ca51f3a4ea659179b329496327c0e2a03293c74d5186a69474c4b2bf88d23` |
+| `results/week4/checkpoints_sha256.csv`, octets Git, trois entrées graine 42 | `59662c52c346e4ee6b8f706e77ac95d98c8b1ce2b88e17c7a9d01abb92700de3` |
+
+Les trois empreintes de poids sont déclarées dans le manifeste de Youssef. Les octets privés des checkpoints n’étaient pas disponibles pour recalcul. Pour S3, les six empreintes des meilleurs checkpoints concordent entre le résumé de génération et le manifeste. Les licences des corpus continuent de s’appliquer. Les checkpoints, les séquences générées et les exemples individuels restent hors de cette livraison. Les résultats S4 publiés par Yassine sont des agrégats de validation et un contrôle synthétique de masquage. [Rapport et limites](Docs/Semaine4_rapport.md)
+
+### Correction PR 29 — run de contrôle propre du 25 décembre 2026
+
+Le run de contrôle décrit ci-dessus (`be4684d`, arbre modifié, commit `5a728a9144d0`) est supersédé par le run régénéré depuis un arbre propre au commit `f84e37241fbd790acc20c10e91a4b074e078d63f` (ancêtre de la branche de correction PR 29). Commande exécutée : `python -m scripts.train_diffusion --config configs/diffusion_control.yaml --seed 42 --max-epochs 2`. Environnement : Windows AMD64, CPU, Python 3.14.3, PyTorch 2.12.0+cpu, graine 42, T = 50, schedule linéaire, transition absorbante, λ = 0,001, batch 128, learning rate 0,001, 839 064 paramètres. Configuration : `configs/diffusion_control.yaml`, octets Git `88ac84009065e90fb6bbb7605e79ff8b13b041dee6717eb2a5cc045b70a43408`, YAML canonique `d5a04474ed984ad836a5937760eb4a51b8976a85002298de889143a0ff45011d`.
+
+| Run de contrôle régénéré | Époque 1 | Époque 2 |
+|---|---:|---:|
+| `nelbo_val` (seq) | 65,488203 | 62,163852 |
+| `nelbo_val_per_token` | 2,954652 | 2,801582 |
+| `train_loss` | 3,007380 | 2,917393 |
+| `train_nelbo` | 3,004381 | 2,914477 |
+| `elapsed_s` | 768,67 | 777,93 |
+| `git_dirty` / `git_commit` | `False` / `f84e37241fbd` | `False` / `f84e37241fbd` |
+
+Horodatage du run (`runs.csv`) : `2026-12-25T17:20:18Z`. Vérification complète : `python -m scripts.verify_week4_runs --runs-csv results/week4/control/runs.csv --config configs/diffusion_control.yaml --checkpoints-dir checkpoints/diffusion_control` (4 fichiers de checkpoints, code 0).
+
+| Artefact corrigé | SHA-256 des octets LF |
+|---|---|
+| `results/week4/control/runs.csv` | `71778f58bb314b3bf81ff2eac3ca2cc28068eae4827d11f8d0562588efa78ff1` |
+| `results/week4/checkpoints_sha256.csv` | `6f5d242667a1a77a7407654d5e18b784c65c3b543e79a622b945bf9690d63749` |
+| `seed_42/best.pt` (privé, non distribué) | `1e785dff4c4900b9dd8a1f8f117d5b62c09d825de30a8a7429e5984f2d064f73` |
+| `seed_42/epoch_001.pt` (privé, non distribué) | `ea128bbb08e683bd5397a2e2def1620de570e4b9260be20381bb28dd18244e40` |
+| `seed_42/epoch_002.pt` (privé, non distribué) | `c6f653a8255f00ab09f0c90d3df79e7f033aff5d6686554dae505cd33c69a7a5` |
+| `seed_42/last.pt` (privé, non distribué) | `7e3658ee23ba0920b56ec4f8cfba2499b200a9fe8f0edc175b098f0d852121c0` |
+| `results/week4/ablation_T.csv` | `f5ed3d3306fa3144b21d21c7323b48fd14e453e4e35c79b5a087885a1978b671` |
+| `results/week4/ablation_T_summary.csv` | `d89ea27d709d51625456ac795895cf5576afef7152f2f733671e9562d38daf6a` |
+| `results/week4/visuals/ablation_T.png` | `e719abdf7f7ab722f9a3cc5980ed281ed0b891fce93370547b0ce935ebc27c2e` |
+| `results/week4/visuals/nelbo_train_val.png` | `13baf08f6949c6095dcce8b574e65391cefae5782fadd5b425a6367c581f544d` |
+| `results/week4/cpu_repro_check.csv` (normalisé LF) | `5c969cd00fe1a4b01f85fa3257c4de46032a89e1a692959229b13f7d416c0ab2` |
+
+Ablation `T` régénérée sur le même checkpoint `seed_42/epoch_001.pt`, même split de validation, 3 répétitions par `T` (graines 42, 43, 44) : `python -m scripts.run_ablation_T --checkpoint checkpoints/diffusion_control/seed_42/epoch_001.pt --T-values 10 25 50 100 --seeds 42 43 44 --out results/week4/ablation_T.csv --summary-out results/week4/ablation_T_summary.csv`. Les moyennes par `T` (nats/token) sont 2,993570 ± 0,016739 (T = 10), 3,011991 ± 0,021589 (T = 25), 2,996456 ± 0,024869 (T = 50) et 2,987782 ± 0,021574 (T = 100) ; l'étendue des moyennes (`0,024209`) ne dépasse pas les écarts-types inter-tirages, aucune conclusion sur un effet de `T` n'est tirée.
+
+Le config `configs/diffusion_control.yaml` n'est pas modifié par la correction ; les empreintes de `configs/diffusion_masked.yaml`, `configs/diffusion_uniform.yaml`, des checkpoints et du run historique restent celles du tableau précédent. Les checkpoints régénérés restent privés (`.gitignore`), seules leurs empreintes sont publiées.

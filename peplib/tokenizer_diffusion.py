@@ -13,6 +13,8 @@ def encode(sequence: str) -> list[int]:
     BOS reste réservé (identifiant 21) mais n'est jamais émis. Les séquences
     de diffusion contiennent exactement les résidus suivis de EOS.
     """
+    if not isinstance(sequence, str) or not sequence:
+        raise ValueError("Séquence non vide attendue")
     if len(sequence) > MAX_RESIDUES:
         raise ValueError("Séquence trop longue")
     try:

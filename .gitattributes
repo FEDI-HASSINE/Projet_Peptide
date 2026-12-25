@@ -10,3 +10,5 @@ data/splits_control/*.csv -text
 results/*.csv -text
 results/week2/*.csv -text
 results/week3/*.csv -text
+results/week4/*.csv text eol=lf
+results/week4/control/*.csv text eol=lf
