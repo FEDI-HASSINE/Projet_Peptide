@@ -247,8 +247,8 @@ Convention de poids (erratum de la spec S4, ligne 249) : la somme exhaustive sur
 tous les pas `t = 1..T` utilise `w_t = 1/t`, tandis que l'estimateur
 Monte-Carlo qui tire un seul `t ~ U{1..T}` par séquence utilise
 `w_t = T * (ᾱ_{t-1} - ᾱ_t)/(1 - ᾱ_t) = T/t` (facteur `T`, soit 50 à `T = 50`).
-Sans ce facteur, l'estimateur serait divisé par `T` : sur le run de contrôle,
-`2,953233` deviendrait `0,059065`, sous les plafonds autorégressifs
+Sans ce facteur, l'estimateur serait divisé par `T` : sur le run de contrôle
+(époque 1, `2,954652`), il deviendrait `0,059093`, sous les plafonds autorégressifs
 (`ln 18,6461 = 2,925637`, `ln 15,5527 = 2,744234`, `ln 15,3473 = 2,730940`).
 Le test `test_estimateur_mc_absorbant_predicteur_constant`
 (`tests/test_diffusion.py`) verrouille cette espérance sur le cas jouet
@@ -275,24 +275,30 @@ coordinateur (`notebooks/NB04_colab_diffusion.ipynb`,
 seul le run de contrôle CPU graine 42 est mesuré.
 Les vérifications locales mesurées sur CPU sont :
 
-- **Run de contrôle CPU (`configs/diffusion_control.yaml`, graine 42, époque 1) :**
-  `train_loss = 3,007166`, `train_nelbo = 3,004168`, `nelbo_val_per_token = 2,953233`,
-  `nelbo_val = 65,457563`, `elapsed_s = 447,33 s` (`results/week4/control/runs.csv`).
+- **Run de contrôle CPU (`configs/diffusion_control.yaml`, graine 42, 2 époques, commit `f84e372`, arbre propre) :**
+  époque 1 : `train_loss = 3,007380`, `train_nelbo = 3,004381`, `nelbo_val_per_token = 2,954652`,
+  `nelbo_val = 65,488203`, `elapsed_s = 768,67 s` ; époque 2 : `train_loss = 2,917393`,
+  `train_nelbo = 2,914477`, `nelbo_val_per_token = 2,801582`, `nelbo_val = 62,163852`,
+  `elapsed_s = 777,93 s` (`results/week4/control/runs.csv`, `git_dirty = False`).
 - **Reproduction bit-à-bit CPU (`scripts/verify_cpu_repro.py`, 512 lignes, 2 époques, graine 42) :**
   pertes strictement identiques (`3,568119` et `3,361218` en train ; `3,345225` et
   `3,221035` en `nelbo_val_per_token`) et `max_weight_diff = 0.0` (`results/week4/cpu_repro_check.csv`).
-- **Ablation `T` sur validation uniquement (`scripts/run_ablation_T.py`, checkpoint époque 1) :**
+- **Ablation `T` sur validation uniquement (`scripts/run_ablation_T.py`, checkpoint époque 1 `seed_42/epoch_001.pt`, 3 répétitions par `T`, graines 42/43/44) :** modèle fixé, même split de validation.
 
-| `T` | `nelbo_val` (seq) | `nelbo_val_per_token` | Appels réseau / séq | Temps éval (s) |
+| `T` | n | `nelbo_val_per_token` (moyenne ± écart-type) | `nelbo_val` (moyenne ± écart-type) | Appels réseau / séq |
 |---:|---:|---:|---:|---:|
-| 10 | 66,520129 | 3,007223 | 10 | 2,249 |
-| 25 | 67,162181 | 3,035626 | 25 | 2,015 |
-| 50 | 66,024895 | 2,985126 | 50 | 2,050 |
-| 100 | 66,596119 | 3,010072 | 100 | 3,181 |
+| 10 | 3 | 2,993570 ± 0,016739 | 66,250754 ± 0,386882 | 10 |
+| 25 | 3 | 3,011991 ± 0,021589 | 66,660361 ± 0,465083 | 25 |
+| 50 | 3 | 2,996456 ± 0,024869 | 66,281399 ± 0,541949 | 50 |
+| 100 | 3 | 2,987782 ± 0,021574 | 66,112510 ± 0,498883 | 100 |
 
-- **Manifeste et figures :** `results/week4/checkpoints_sha256.csv` vérifié par
-  `scripts/verify_week4_runs.py` (3 fichiers du contrôle local), courbes dans
-  `results/week4/visuals/nelbo_train_val.png` et `results/week4/visuals/ablation_T.png`.
+  Source : `results/week4/ablation_T.csv` et `results/week4/ablation_T_summary.csv` (écart-type `ddof = 1`). L'étendue des moyennes (`3,011991 - 2,987782 = 0,024209` nats/token) ne dépasse pas les écarts-types inter-tirages (`0,016739` à `0,024869`) : aucune conclusion sur un effet de `T` n'est tirée. Cette mesure porte sur la borne NELBO à modèle fixé (checkpoint époque 1), pas sur la qualité de génération.
+- **Manifeste et figures :** `results/week4/checkpoints_sha256.csv` régénéré par
+  `scripts/verify_week4_runs.py` (4 fichiers du contrôle local : `best.pt`, `epoch_001.pt`,
+  `epoch_002.pt`, `last.pt`), courbes dans `results/week4/visuals/nelbo_train_val.png`
+  et `results/week4/visuals/ablation_T.png`. Les checkpoints restent non distribués
+  (`.gitignore`) ; seules leurs empreintes sont publiées. Détails et empreintes :
+  `PROVENANCE.md`.
 - **Relance complète 3 graines sur GPU Colab :** exécuter `notebooks/NB04_colab_diffusion.ipynb`
   (ou `python -m scripts.run_diffusion_seeds --config configs/diffusion_masked.yaml --seeds 42 43 44`),
   puis `python -m scripts.verify_week4_runs --runs-csv results/week4/runs.csv --config configs/diffusion_masked.yaml --checkpoints-dir checkpoints/diffusion`.
