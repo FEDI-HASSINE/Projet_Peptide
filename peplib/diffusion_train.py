@@ -198,12 +198,12 @@ def compute_hybrid_loss(
             Qt = build_Qt_matrices(T=T, V=V_DIFF, kind="uniform", dtype=torch.float64)
         if Qbar is None:
             Qbar = build_Qbar_matrices(T=T, V=V_DIFF, kind="uniform", Qt=Qt, dtype=torch.float64)
-        Qt_d = Qt.to(device=device, dtype=torch.float32)
-        Qbar_d = Qbar.to(device=device, dtype=torch.float32)
+        Qt_d = Qt.to(device=device, dtype=torch.float64)
+        Qbar_d = Qbar.to(device=device, dtype=torch.float64)
 
         x_t = q_sample(x0, t, kind="uniform", T=T, Qbar=Qbar_d, generator=generator)
         logits = model(x_t, t)
-        p_x0 = F.softmax(logits.float(), dim=-1)
+        p_x0 = F.softmax(logits.double(), dim=-1)
 
         q_post = q_posterior_matrix(x_t, x0, t, Qt_d, Qbar_d)
 

@@ -715,3 +715,22 @@ Horodatage du run (`runs.csv`) : `2026-12-25T17:20:18Z`. Vérification complète
 Ablation `T` régénérée sur le même checkpoint `seed_42/epoch_001.pt`, même split de validation, 3 répétitions par `T` (graines 42, 43, 44) : `python -m scripts.run_ablation_T --checkpoint checkpoints/diffusion_control/seed_42/epoch_001.pt --T-values 10 25 50 100 --seeds 42 43 44 --out results/week4/ablation_T.csv --summary-out results/week4/ablation_T_summary.csv`. Les moyennes par `T` (nats/token) sont 2,993570 ± 0,016739 (T = 10), 3,011991 ± 0,021589 (T = 25), 2,996456 ± 0,024869 (T = 50) et 2,987782 ± 0,021574 (T = 100) ; l'étendue des moyennes (`0,024209`) ne dépasse pas les écarts-types inter-tirages, aucune conclusion sur un effet de `T` n'est tirée.
 
 Le config `configs/diffusion_control.yaml` n'est pas modifié par la correction ; les empreintes de `configs/diffusion_masked.yaml`, `configs/diffusion_uniform.yaml`, des checkpoints et du run historique restent celles du tableau précédent. Les checkpoints régénérés restent privés (`.gitignore`), seules leurs empreintes sont publiées.
+
+### Contrôle T80 synthétique — PR 31 (Sofiene Ouanes, 25 décembre 2026)
+
+Les deux artefacts de contrôle abstrait ajoutés par la PR 31 sont générés par
+`python -m scripts.check_inpainting_week4 --write` à partir de 200 traces
+abstraites déterministes (aucune séquence peptidique, aucun accès aux splits).
+Le CSV est stocké avec fins de ligne LF.
+
+| Artefact | SHA-256 des octets LF |
+|---|---|
+| `results/week4/inpainting_synthetique.csv` | `24331643db7c9850b9efc193af058090ffcd934b8937c4c7135e731005fd70b5` |
+| `results/week4/inpainting_synthetique.png` | `3a41bc93e6e3e76130fa46918435df611996447e3c7f56cde983426ec6354fbe` |
+
+La figure commitée contient la métadonnée `Software: Matplotlib version 3.11.2` ;
+régénérée avec matplotlib 3.11.1, les pixels et dimensions sont identiques et
+seul le chunk `tEXt` change. Les valeurs `400/400` par phase sont des agrégats
+de conservation des deux positions fixées sur les 200 traces ; aucune séquence
+biologique et aucune propriété d'activité. Les restrictions des sources
+s'appliquent ; ces artefacts ne contiennent aucune donnée privée.
