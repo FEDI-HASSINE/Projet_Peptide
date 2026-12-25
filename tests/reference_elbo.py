@@ -64,10 +64,19 @@ def posterior(cumulative_previous, matrix, original, observed):
 
 
 def _reverse_row(cumulative_previous, matrix, observed, target, confidence):
-    # Équation (4) de D3PM. On mélange les masses jointes, puis on normalise.
+    # Équation (4) de D3PM : moyenne des postérieurs q(x_{t-1} | x_t, x_0=a)
+    # pondérée par la tête p_theta(x_0=a | x_t), puis normalisée.
     prediction = {target: confidence, 1 - target: 1 - confidence}
+    mass_by_origin = {
+        a: sum(cumulative_previous[a][k] * matrix[k][observed] for k in TOKENS)
+        for a in (A, B)
+    }
     joint = tuple(
-        matrix[i][observed] * sum(prediction[a] * cumulative_previous[a][i] for a in (A, B))
+        sum(
+            matrix[i][observed] * prediction[a] * cumulative_previous[a][i] / mass_by_origin[a]
+            for a in (A, B)
+            if mass_by_origin[a]
+        )
         for i in TOKENS
     )
     mass = sum(joint)

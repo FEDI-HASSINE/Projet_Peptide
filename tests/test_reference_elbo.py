@@ -60,11 +60,9 @@ def test_absorbing_reference_matches_manual_mask_sum(confidence):
     ("absorbing", UNIFORM, F(1, 4)),
     ("absorbing", BIASED, (F(3, 4) + F(2, 3)) / 2 * (F(2, 3) + F(1, 4)) / 2),
     ("uniform", UNIFORM, F(1, 4)),
-    # x_1=A ou B. Pour la première position, probabilité 7/12 de A,
-    # puis 9/10 de A si A était visible, 1/2 sinon. Pour la seconde,
-    # probabilité 3/8 de B, puis 6/7 ou 2/5 selon le symbole visible.
-    ("uniform", BIASED, (F(7, 12) * F(9, 10) + F(5, 12) * F(1, 2))
-                       * (F(3, 8) * F(6, 7) + F(5, 8) * F(2, 5))),
+    # Avec le dénominateur Qbar_t[a, observé] rétabli dans la chaîne inverse,
+    # la vraisemblance du jouet uniforme biaisé vaut 1/2.
+    ("uniform", BIASED, F(1, 2)),
 ])
 def test_bound_on_same_reverse_model(kind, confidence, likelihood):
     result = evaluate_toy(kind, confidence)
@@ -72,17 +70,30 @@ def test_bound_on_same_reverse_model(kind, confidence, likelihood):
     assert result.nll == pytest.approx(-log(likelihood), abs=TOL, rel=0)
     assert sum(result.step_terms) == pytest.approx(result.nelbo, abs=TOL, rel=0)
     assert result.nelbo + TOL >= result.nll
-    if confidence == UNIFORM:
+    if kind == "absorbing" and confidence == UNIFORM:
         assert result.nelbo == pytest.approx(result.nll, abs=TOL, rel=0)
         assert result.timestep_mean < result.nll
     else:
         assert result.nelbo > result.nll
 
 
+def test_reverse_row_matches_posterior_mixture_on_uniform():
+    from reference_elbo import _reverse_row
+
+    first, second = forward_matrices("uniform")
+    previous = cumulative_matrices((first, second))[1]
+    observed, target, confidence = B, A, F(2, 3)
+    prediction = {target: confidence, 1 - target: 1 - confidence}
+    expected = tuple(
+        sum(prediction[a] * posterior(previous, second, a, observed)[i] for a in (A, B))
+        for i in TOKENS
+    )
+    assert _reverse_row(previous, second, observed, target, confidence) == expected
+
+
 def test_uniform_loss_counts_replaced_symbols_even_without_masks():
     result = evaluate_toy("uniform", UNIFORM)
-    assert result.step_terms[0] == pytest.approx(-2 * (0.75 * log(0.75) + 0.25 * log(0.25)),
-                                                abs=TOL, rel=0)
+    assert result.step_terms[0] == pytest.approx(2 * log(2), abs=TOL, rel=0)
     assert result.step_terms[1] > 0
 
 
