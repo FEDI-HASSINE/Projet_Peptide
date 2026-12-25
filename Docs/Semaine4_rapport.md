@@ -178,6 +178,20 @@ restaure désormais `best_epoch`, `no_improve`, l'état du scheduler et les éta
 RNG (`cpu_rng_state`, `loader_rng_state`), corrigeant le défaut S3 dans
 `peplib/train.py` et `peplib/diffusion_train.py`.
 
+Convention de poids (erratum de la spec S4, ligne 249) : la somme exhaustive sur
+tous les pas `t = 1..T` utilise `w_t = 1/t`, tandis que l'estimateur
+Monte-Carlo qui tire un seul `t ~ U{1..T}` par séquence utilise
+`w_t = T * (ᾱ_{t-1} - ᾱ_t)/(1 - ᾱ_t) = T/t` (facteur `T`, soit 50 à `T = 50`).
+Sans ce facteur, l'estimateur serait divisé par `T` : sur le run de contrôle,
+`2,953233` deviendrait `0,059065`, sous les plafonds autorégressifs
+(`ln 18,6461 = 2,925637`, `ln 15,5527 = 2,744234`, `ln 15,3473 = 2,730940`).
+Le test `test_estimateur_mc_absorbant_predicteur_constant`
+(`tests/test_diffusion.py`) verrouille cette espérance sur le cas jouet
+`V = 24`, `T = 4` (`ce = ln 24 = 3,178054` : exact `3,178054`, estimateur
+`T/t` `3,178054`, estimateur `1/t` `0,794513`). La spec
+`Docs/Semaine4_peptides_peplib_4etudiants.md:249` doit recevoir cet erratum du
+coordinateur pour distinguer les deux conventions.
+
 ### 4. Échantillonnage ancestral exact (T78)
 
 `peplib/diffusion_sampling.py` part de `x_T = [MASK] * 51`, interdit `PAD`, `BOS`

@@ -17,6 +17,8 @@ Proprietes verifiees :
 """
 from __future__ import annotations
 
+import math
+
 import pytest
 import torch
 
@@ -304,3 +306,27 @@ class TestComputeWeights:
         for t in range(1, T + 1):
             assert abs(w[t - 1].item() - T / t) < 1e-4
             assert abs(sw[t - 1].item() - 1.0 / t) < 1e-5
+
+    def test_estimateur_mc_absorbant_predicteur_constant(self):
+        """Verrouille l'esperance de l'estimateur MC a un seul t ~ U{1..T}.
+
+        Predicteur constant uniforme sur V = 24 (ce = ln 24), T = 4, absorbant :
+        P(x_t masque | x_0) = t/T. La NELBO exacte par token vaut ce. Avec le
+        poids MC w_t = T/t, son esperance sur t ~ U{1..T} vaut ce ; avec le
+        poids de la somme exhaustive w_t = 1/t, elle vaut ce/T.
+        """
+        T = 4
+        ce = math.log(V_DIFF)
+        exact = sum((1.0 / t) * (t / T) * ce for t in range(1, T + 1))
+        w_mc = compute_weights(T, dtype=torch.float64)
+        w_somme = step_weights(T, dtype=torch.float64)
+        estimation_mc = sum(
+            (1.0 / T) * w_mc[t - 1].item() * (t / T) * ce for t in range(1, T + 1)
+        )
+        estimation_somme = sum(
+            (1.0 / T) * w_somme[t - 1].item() * (t / T) * ce for t in range(1, T + 1)
+        )
+        assert abs(exact - ce) < 1e-12
+        assert abs(estimation_mc - exact) < 1e-12
+        assert abs(estimation_somme - exact / T) < 1e-12
+        assert abs(estimation_mc - estimation_somme) > 1.0
