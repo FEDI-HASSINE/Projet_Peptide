@@ -166,7 +166,7 @@ padding `src_key_padding_mask` (`PAD_ID = 20`).
   (`max_len=51`), contre `802 967` pour le `CausalTransformer` S3, soit un écart
   de **+4,50 % à +4,51 %** ($\le 5\,\%$).
 
-### 3. Perte hybride D3PM, reprise et traçabilité (T76, T81)
+### 3. Perte hybride D3PM, reprise et traçabilité (T76)
 
 `peplib/diffusion_train.py` réutilise `peplib/train.py` et
 `peplib/tokenizer_diffusion.py` (longueur fixe 51 = 50 résidus + `EOS`, sans
@@ -208,9 +208,11 @@ un `torch.Generator` seedé, révèle selon $r_t = (\bar{\alpha}_{t-1} - \bar{\a
 
 ### 5. Résultats locaux CPU (contrôle, reproductibilité, ablation `T`)
 
-Cette machine étant dépourvue de GPU (`cuda: False`, ~7,5 min/époque sur CPU),
-les campagnes complètes 30 époques × 3 graines (`42, 43, 44`) sont préparées
-pour Colab GPU (`notebooks/NB04_colab_diffusion.ipynb`, `scripts/run_diffusion_seeds.py`).
+Cette machine étant dépourvue de GPU (`cuda: False`), T81 (runs complets
+42/43/44, 30 époques) est **bloqué** : il exige un lancement GPU par le
+coordinateur (`notebooks/NB04_colab_diffusion.ipynb`,
+`scripts/run_diffusion_seeds.py`). Aucune des 3 graines n'est livrée ici ;
+seul le run de contrôle CPU graine 42 est mesuré.
 Les vérifications locales mesurées sur CPU sont :
 
 - **Run de contrôle CPU (`configs/diffusion_control.yaml`, graine 42, époque 1) :**
