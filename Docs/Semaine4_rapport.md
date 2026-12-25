@@ -333,8 +333,8 @@ resté fermé.
 
 | Tâche | État et preuve | Dépendance restante |
 |---|---|---|
-| T74 et relecture T73/T76 | Oracle exact indépendant livré. Matrices, postérieurs et poids vérifiés sur le commit de Youssef. Perte absorbante conforme sur le jouet. Écart de convention observé pour l'uniforme. | Intégration du code de Youssef et accord sur le décodeur uniforme. |
-| T77 | NLL marginale calculée sur les mêmes chaînes inverses que le NELBO. Borne vérifiée pour deux têtes et deux transitions. | Relecture croisée avant les runs longs. |
+| T74 et relecture T73/T76 | Oracle exact indépendant livré ; formules, postérieurs et poids vérifiés à `1e-12` contre le code #29 corrigé (5/5 tests d'intégration). La chaîne inverse uniforme inclut le dénominateur `Q̄_t[a, observé]` ; accord avec la production à `1e-12` après passage du chemin uniforme en `float64`. | Relecture croisée avant les runs longs. |
+| T77 | NLL marginale calculée sur les mêmes chaînes inverses que le NELBO. Borne vérifiée pour deux têtes et deux transitions ; valeurs uniformes recalculées avec le dénominateur `Q̄_t[a, observé]`. | Relecture croisée avant les runs longs. |
 | T80 | Contrôles de trace sur 200 cas synthétiques et figure de contrôle. Les tests négatifs couvrent les écritures intermédiaires, les masques résiduels et la troncature. | Traces T78 et agrégats autorisés pour mesurer la qualité du complément et comparer au préfixe AR. |
 | T82 | Référence S3 recalculée. Lecture des futurs agrégats S4 avec rapprochement des configurations et intervalles de Wilson. | Youssef T78/T81 pour les runs et agrégats de génération, Yassine T83 pour la traçabilité des filtres, coordinateur pour les réglages gelés. |
 | T85 | Rejets et répétitions observables dans les agrégats S3 documentés ci-dessous. | Inspection des 20 exemples autorisés par famille et comptage des absences d'`EOS` sur un lot traçable. |
@@ -394,40 +394,40 @@ exactement le NELBO. Le score par token divise les valeurs de séquence par 2.
 |---|---|---:|---:|---:|---:|---:|
 | Absorbante | Uniforme | 1/4 | 1,386294361120 | 1,386294361120 | 0,693147180560 | 1,386294361120 |
 | Absorbante | Biaisée | 187/576 | 1,124999043841 | 1,242453324894 | 0,621226662447 | 1,242453324894 |
-| Uniforme | Uniforme | 1/4 | 1,386294361120 | 1,386294361120 | 0,693147180560 | 1,386294361120 |
-| Uniforme | Biaisée | 44/105 | 0,869770716239 | 0,948559992443 | 0,474279996221 | 1,242453324894 |
+| Uniforme | Uniforme | 1/4 | 1,386294361120 | 1,647918433002 | 0,823959216501 | 1,386294361120 |
+| Uniforme | Biaisée | 1/2 | 0,693147180560 | 1,044714298281 | 0,522357149140 | 1,242453324894 |
 
 La tête biaisée donne aux deux symboles corrects les masses `3/4` et `2/3`
 à `t=1`, puis `2/3` et `1/4` à `t=2`. Dans le cas absorbant, le
 premier symbole peut être révélé tôt ou tard avec probabilité `1/2`
 chacun, donc sa probabilité marginale est `(3/4 + 2/3)/2`. Celle du
-second est `(2/3 + 1/4)/2`. Le produit vaut `187/576`.
+second est `(2/3 + 1/4)/2`. Le produit vaut `187/576`. Pour l'uniforme
+biaisé, la chaîne inverse standard donne `p(x₀)=1/2`.
 
-Pour l'uniforme, la référence mélange les masses jointes
-`q(x_(t−1), x_t | x̃₀)` pondérées par la tête, puis normalise. Elle
-applique cette convention à tous les pas du jouet. La branche distante
-`feat/S4-youssef-d3pm` à `be4684d` utilise la CE directe au dernier pas
-inverse et mélange des postérieurs déjà normalisés aux autres pas. Ces
-paramétrisations définissent des chaînes inverses différentes en général.
-L'écart mesuré est `0,048077153739` nat/token sur le jouet biaisé. Au
-pas 2 du jouet, la réinitialisation uniforme annule la différence entre les
-deux normalisations sur les symboles actifs. L'écart se situe au décodeur du
-pas 1 dans ce cas précis. [Austin et al., équations (3) à (5)](https://proceedings.neurips.cc/paper_files/paper/2021/file/958c530554f78bcd8e97125b70e6973d-Paper.pdf)
+Pour l'uniforme, la référence mélange les postérieurs normalisés
+`q(x_(t−1)=i | x_t=j, x₀=a)` avec le dénominateur `Q̄_t[a,j]`, pondérés par
+la tête `p(x₀=a | x_t=j)`, puis normalise. Une première version de l'oracle
+omettait ce dénominateur : nous l'avons corrigé et les valeurs uniformes
+des tableaux sont recalculées. La production de Youssef (`be4684d` puis
+#29 corrigé `f69e14f`, fusionné dans `main`) suit la formule standard ; avec
+le chemin uniforme de `peplib/diffusion_train.py` passé en `float64`, les
+cinq tests d'intégration passent à `1e-12`. [Austin et al., équations (3) à (5)](https://proceedings.neurips.cc/paper_files/paper/2021/file/958c530554f78bcd8e97125b70e6973d-Paper.pdf)
 
-| Tête biaisée | NELBO/token distant | NELBO/token référence | Hybride/token distant, λ=0,001 | Hybride/token référence |
+| Tête biaisée | NELBO/token production | NELBO/token référence | Hybride/token production, λ=0,001 | Hybride/token référence |
 |---|---:|---:|---:|---:|
 | Absorbante | 0,621226662447 | 0,621226662447 | 0,621847889109 | 0,621847889109 |
-| Uniforme | 0,522357149960 | 0,474279996221 | 0,522978376622 | 0,474901222884 |
+| Uniforme | 0,522357149960 | 0,522357149140 | 0,522978376622 | 0,522978375803 |
 
 Pour cette relecture, seuls `peplib/diffusion.py` et la fonction
-`compute_hybrid_loss` de la branche distante ont été exécutés sur des
-tenseurs abstraits. Chaque observation `x_t` a été imposée, pondérée par sa
-masse forward exacte et moyennée sur les deux pas. Les trois tests T73 et
-le test T76 absorbant passent à `1e-12`. Le test T76 uniforme échoue sur
-ce commit pour l'écart indiqué. Le code distant utilise aussi des planchers
-de probabilité dans le posterior et la perte. La relecture doit fixer le traitement des
-probabilités nulles, l'API du décodeur et sa cohérence avec le sampler
-avant de comparer les variantes sur validation.
+`compute_hybrid_loss` de la branche #29 fusionnée dans `main` ont été exécutés
+sur des tenseurs abstraits. Chaque observation `x_t` a été imposée, pondérée
+par sa masse forward exacte et moyennée sur les deux pas ; les cinq tests
+d'intégration (matrices et postérieurs T73, poids, T76 absorbant et uniforme)
+passent à `1e-12`. Le chemin uniforme de `peplib/diffusion_train.py` utilise
+désormais `float64` pour `Qt`, `Qbar` et `p(x₀)` ; ce changement est consigné
+dans `Docs/S4_CORRECTIONS_SOFIENE.md`. Les planchers de probabilité du
+posterior et de la perte restent à documenter séparément s'ils sont utilisés
+sur des cas de masse nulle.
 
 ### T80 · Invariants de conservation
 
@@ -495,21 +495,23 @@ biologique n'est établie par ces mesures.
 
 ### T89 · Données disponibles et comparabilité
 
-Dans la branche distante de Youssef, `control/runs.csv` donne une époque
-absorbante, graine 42, `T=50`, `λ=0,001`, 839 064 paramètres, 447,33 s
-sur CPU et NELBO de validation de 2,953233 nats/token. Le run porte
-`git_dirty=True` et un commit de base `5a728a9`. `ablation_T.csv` donne
-3,007223, 3,035626, 2,985126 et 3,010072 nats/token pour
-`T=10,25,50,100`, respectivement, avec `n=1` et une transition absorbante.
-Le contrôle CPU distant rapporte deux expériences identiques jusqu'à
-l'époque 2 (écart maximal de poids nul, 512 lignes), NELBO/token
-3,345225 puis 3,221035. Ces chiffres constituent des contrôles publiés par
-Youssef. Le run d'une époque a un budget différent des expériences S3
-et ses conclusions se limitent à ce contrôle. [Agrégats de Youssef](https://github.com/FEDI-HASSINE/Projet_Peptide/tree/be4684db46477cbb9dd3706b6990eacc10985871/results/week4)
+Dans la version fusionnée de #29 (`f69e14f`, dans `main`), `control/runs.csv`
+donne deux époques absorbantes sur arbre propre, graine 42, `T=50`,
+`λ=0,001`, 839 064 paramètres, `git_commit=f84e37241fbd`, `git_dirty=False` :
+NELBO de validation `2,954652` nats/token à l'époque 1 puis `2,801582` à
+l'époque 2, temps `768,67 s` puis `777,93 s`. `ablation_T.csv` à 3 répétitions
+par `T` (graines 42, 43, 44, même checkpoint époque 1) donne les moyennes
+`2,993570 ± 0,016739` (T=10), `3,011991 ± 0,021589` (T=25),
+`2,996456 ± 0,024869` (T=50), `2,987782 ± 0,021574` (T=100) nats/token ; les
+écarts entre moyennes ne dépassent pas les écarts-types inter-tirages.
+Le contrôle CPU sur 512 lignes, 2 époques, donne NELBO/token `3,345225` puis
+`3,221035` (`results/week4/cpu_repro_check.csv`, `max_weight_diff=0`).
+Ces chiffres remplacent les anciennes valeurs de la révision `be4684d` ;
+détails et empreintes dans `PROVENANCE.md`. [Agrégats corrigés de #29](https://github.com/FEDI-HASSINE/Projet_Peptide/tree/main/results/week4)
 
-La référence distante de Yassine rapporte `0/297` avec
-`best_min ≥ 0,9` et Wilson 95 % [0 % ; 1,28 %], pour 1 798 lignes
-exclues. Cet intervalle décrit les 297 lignes admissibles. [Référence validation/train de Yassine](https://github.com/FEDI-HASSINE/Projet_Peptide/blob/c370320a2de15b5f420bc3085a98ff119f67597a/results/week4/validation_reference.csv)
+La référence de Yassine (#30, `main`) rapporte `0/297` avec
+`best_min ≥ 0,9` et Wilson 95 % [0 % ; 1,277 %], pour 1 798 lignes
+exclues. Cet intervalle décrit les 297 lignes admissibles. [Référence validation/train de Yassine](../results/week4/validation_reference.csv)
 
 Les arborescences distantes vérifiées ne publient ni `ablation_qt.csv` ni
 `generation_summary.csv` S4. Le script lit `nelbo_val_per_token` et
@@ -547,56 +549,29 @@ L'effectif `n_prox=200` doit être présent pour comparer les résultats de
 proximité S4 sur le protocole complet. En cas d'effectif inférieur, le
 lecteur garde l'intervalle par run.
 
-L'environnement local fournit Python 3.12.1, pytest 9.1.1 et
-PyTorch 2.14.1+cpu. Le README demande Python ≥3.10 et la validation
-collective demande précisément 3.11 et 3.14. Les deux interpréteurs
-collectifs sont indisponibles dans l'environnement examiné.
+L'environnement de la revue fournit Python 3.14.3 et PyTorch 2.12.0+cpu.
+La suite complète a été exécutée sans désélection ni hook d'audit :
 
 | Vérification | Réussis | Échoués | Ignorés | Désélectionnés |
 |---|---:|---:|---:|---:|
-| Premier passage avec garde, avant modification | 743 | 1 | 0 | 6 |
-| Référence initiale après correction de la sélection | 743 | 0 | 0 | 7 |
-| Suite locale finale gardée | 774 | 0 | 1 | 7 |
-| Relecture ciblée contre les modules de `be4684d` | 4 | 1 | 0 | 0 |
+| Suite complète fusionnée (`python -m pytest -q`) | 871 | 0 | 0 | 0 |
+| `tests/test_diffusion_reference_integration.py` ciblé | 5 | 0 | 0 | 0 |
 
-L'échec du premier passage provient de la garde, qui a refusé l'ouverture
-du corpus v0.2 complet demandée par `test_dataset_on_real_corpus`. La suite
-reproductible l'écarte avec six autres tests qui ouvrent un corpus complet.
-Trois fichiers de tests sont exclus avant collecte, dont A9 qui réécrit
-un artefact existant. La désélection concerne les entrées de test locales
-et aucun fichier de test S1–S3 n'a été édité. L'unique module ignoré dans
-la suite finale est la comparaison d'intégration, en l'attente des
-modules de production dans le dépôt local.
+L'ancien module d'intégration ignoré faute de modules de production est
+désormais exécuté : la fusion de #29 dans `main` et la correction de
+l'oracle uniforme permettent les cinq tests à `1e-12`. Aucun test n'est
+désélectionné. Les fichiers de test S1–S3 n'ont pas été édités.
 
 ```powershell
-$excluded = 'not test_kmer_coverage_real_sample and not test_sample_clustering_anchor_v01 and not test_artifact_clusters_v01 and not test_kmer_rappel_echantillon and not test_round_trip_on_real_corpus and not test_ngram_on_real_corpus and not test_dataset_on_real_corpus'
-@'
-import os
-import sys
-from pathlib import Path
-import pytest
-
-root = Path.cwd().resolve()
-data = root / "data"
-permitted = {data / "splits" / f"{split}_v02.csv" for split in ("train", "val")}
-write_flags = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC
-
-def audit(event, args):
-    if event == "open" and isinstance(args[0], (bytes, str)):
-        path = Path(os.path.abspath(os.fsdecode(args[0])))
-        if path.is_relative_to(data) and (path not in permitted or args[2] & write_flags):
-            raise PermissionError(f"Acces interdit : {path.name}")
-        if path == root / "splits_manifest.json" and args[2] & write_flags:
-            raise PermissionError("Manifeste protege")
-
-sys.addaudithook(audit)
-raise SystemExit(pytest.main(sys.argv[1:]))
-'@ | .\.venv\Scripts\python.exe - -q -p no:cacheprovider --ignore=tests/test_align_exhaustive.py --ignore=tests/test_artefacts_v02.py --ignore=tests/test_artefacts_clusters_v02.py -k $excluded
+python -m pytest -q
+python -m pytest -q tests/test_diffusion_reference_integration.py
+python tests/reference_elbo.py
+python -m scripts.benchmark_diffusion_vs_ar
 ```
 
-Après intégration de T73/T76, la commande suivante vérifie la concordance
-avec la convention de l'oracle. Les tests remplacent le tirage (x_t)
-par l'énumération de son support et utilisent une tête fixée à la main.
+La commande suivante vérifie la concordance avec la convention de l'oracle
+corrigée. Les tests remplacent le tirage `x_t` par l'énumération de son
+support et utilisent une tête fixée à la main.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q tests/test_diffusion_reference_integration.py
@@ -610,8 +585,9 @@ par l'énumération de son support et utilisent une tête fixée à la main.
   d'indexation révélée à `T=3`.
 - **T77.** La NLL additionne d'abord les probabilités des chemins inverses,
   puis prend le logarithme. Le NELBO prend la moyenne d'un rapport de
-  log-probabilités sous les chemins forward. L'écart est une KL. L'égalité
-  du jouet uniforme et l'écart du jouet biaisé illustrent les deux cas.
+  log-probabilités sous les chemins forward. L'écart est une KL. Le cas
+  absorbant uniforme atteint l'égalité `NELBO = NLL` ; les cas biaisé et
+  uniforme illustrent un écart KL positif.
 - **T80.** Un cercle imposé à la sixième position doit être visible à
   chaque pas. Une fin de séquence à la quatrième position invalide la
   sortie même si le cercle est encore présent dans le tenseur brut.
@@ -621,6 +597,6 @@ par l'énumération de son support et utilisent une tête fixée à la main.
   effectivement été comptés. L'inspection individuelle doit encore
   documenter ceux que les agrégats ne capturent pas.
 - **T89.** Comparer à graine, configuration et budget appariés. Deux
-  écarts de la même direction renseignent sur ces deux graines. Les
-  résultats d'un run de contrôle à une époque et d'une ablation du nombre
-  de pas ne permettent pas de choisir entre uniforme et absorbante.
+  écarts de la même direction renseignent sur ces deux graines. Les résultats d'un run de contrôle sur 2 époques (graine 42) et d'une
+  ablation `T` à 3 répétitions ne permettent pas de choisir entre uniforme
+  et absorbante.
