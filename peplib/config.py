@@ -95,3 +95,76 @@ def load_config(path: str | Path) -> ExperimentConfig:
             raise ValueError("warmup_steps doit etre un entier >= 0")
 
     return ExperimentConfig(**raw)
+
+
+# -----------------------------------------------------------------------
+# Validation stricte des configurations de diffusion (S4, T81)
+# -----------------------------------------------------------------------
+
+DIFFUSION_MODEL_KEYS = {
+    "type", "vocab_size", "d_model", "n_heads", "n_layers", "d_ff", "dropout", "max_len",
+}
+DIFFUSION_SECTION_KEYS = {"T", "schedule", "transition", "lambda_ce"}
+DIFFUSION_TRAIN_REQUIRED = {
+    "seed", "batch_size", "max_epochs", "optimizer", "lr",
+    "weight_decay", "grad_clip", "early_stopping",
+    "checkpoints_dir", "results_dir",
+}
+DIFFUSION_TRAIN_OPTIONAL = {"warmup_steps"}
+
+
+def load_diffusion_config(path: str | Path) -> dict:
+    """Charge et valide strictement une configuration YAML de diffusion (T81).
+
+    Toute cle inconnue ou manquante leve ValueError.
+    """
+    path = Path(path)
+    with path.open("r", encoding="utf-8-sig") as f:
+        raw = yaml.safe_load(f)
+
+    _check_keys("racine", raw, {"model", "diffusion", "train", "data"})
+    _check_keys("model", raw["model"], DIFFUSION_MODEL_KEYS)
+    _check_keys("diffusion", raw["diffusion"], DIFFUSION_SECTION_KEYS)
+    _check_keys("data", raw["data"], DATA_KEYS)
+
+    train_cfg = raw["train"]
+    if not isinstance(train_cfg, dict):
+        raise ValueError("train doit etre un dictionnaire")
+    missing = DIFFUSION_TRAIN_REQUIRED - train_cfg.keys()
+    unknown = train_cfg.keys() - (DIFFUSION_TRAIN_REQUIRED | DIFFUSION_TRAIN_OPTIONAL)
+    if missing or unknown:
+        raise ValueError(
+            f"train: cles manquantes={sorted(missing)}, cles inconnues={sorted(unknown)}"
+        )
+    _check_keys("train.early_stopping", train_cfg["early_stopping"], {"metric", "patience"})
+
+    model = raw["model"]
+    if model["type"] != "bidirectional":
+        raise ValueError(f"model.type attendu 'bidirectional', recu {model['type']!r}")
+    if model["vocab_size"] != 24:
+        raise ValueError("model.vocab_size doit etre 24 (V_DIFF)")
+    if model["d_model"] % model["n_heads"] != 0:
+        raise ValueError("d_model doit etre divisible par n_heads")
+    if model["n_layers"] < 1 or model["max_len"] < 51:
+        raise ValueError("n_layers >= 1 et max_len >= 51 requis")
+    if not 0 <= model["dropout"] < 1:
+        raise ValueError("dropout doit etre dans [0, 1)")
+
+    diff = raw["diffusion"]
+    if not isinstance(diff["T"], int) or diff["T"] < 1:
+        raise ValueError("diffusion.T doit etre un entier >= 1")
+    if diff["schedule"] not in ("linear",):
+        raise ValueError(f"diffusion.schedule inconnu: {diff['schedule']!r}")
+    if diff["transition"] not in ("absorbing", "uniform"):
+        raise ValueError(f"diffusion.transition inconnu: {diff['transition']!r}")
+    if diff["lambda_ce"] < 0:
+        raise ValueError("diffusion.lambda_ce doit etre >= 0")
+
+    if raw["data"]["max_len"] != 50:
+        raise ValueError("data.max_len doit etre 50")
+    if train_cfg["batch_size"] < 1 or train_cfg["max_epochs"] < 1 or train_cfg["lr"] <= 0:
+        raise ValueError("Parametres train invalides (batch_size/max_epochs/lr)")
+    if train_cfg["early_stopping"]["patience"] < 1:
+        raise ValueError("patience doit etre >= 1")
+
+    return raw

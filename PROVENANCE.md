@@ -682,3 +682,36 @@ Révision auditée `be4684db46477cbb9dd3706b6990eacc10985871`. Une seule ligne d
 | `results/week4/checkpoints_sha256.csv`, octets Git, trois entrées graine 42 | `59662c52c346e4ee6b8f706e77ac95d98c8b1ce2b88e17c7a9d01abb92700de3` |
 
 Les trois empreintes de poids sont déclarées dans le manifeste de Youssef. Les octets privés des checkpoints n’étaient pas disponibles pour recalcul. Pour S3, les six empreintes des meilleurs checkpoints concordent entre le résumé de génération et le manifeste. Les licences des corpus continuent de s’appliquer. Les checkpoints, les séquences générées et les exemples individuels restent hors de cette livraison. Les résultats S4 publiés par Yassine sont des agrégats de validation et un contrôle synthétique de masquage. [Rapport et limites](Docs/Semaine4_rapport.md)
+
+### Correction PR 29 — run de contrôle propre du 25 décembre 2026
+
+Le run de contrôle décrit ci-dessus (`be4684d`, arbre modifié, commit `5a728a9144d0`) est supersédé par le run régénéré depuis un arbre propre au commit `f84e37241fbd790acc20c10e91a4b074e078d63f` (ancêtre de la branche de correction PR 29). Commande exécutée : `python -m scripts.train_diffusion --config configs/diffusion_control.yaml --seed 42 --max-epochs 2`. Environnement : Windows AMD64, CPU, Python 3.14.3, PyTorch 2.12.0+cpu, graine 42, T = 50, schedule linéaire, transition absorbante, λ = 0,001, batch 128, learning rate 0,001, 839 064 paramètres. Configuration : `configs/diffusion_control.yaml`, octets Git `88ac84009065e90fb6bbb7605e79ff8b13b041dee6717eb2a5cc045b70a43408`, YAML canonique `d5a04474ed984ad836a5937760eb4a51b8976a85002298de889143a0ff45011d`.
+
+| Run de contrôle régénéré | Époque 1 | Époque 2 |
+|---|---:|---:|
+| `nelbo_val` (seq) | 65,488203 | 62,163852 |
+| `nelbo_val_per_token` | 2,954652 | 2,801582 |
+| `train_loss` | 3,007380 | 2,917393 |
+| `train_nelbo` | 3,004381 | 2,914477 |
+| `elapsed_s` | 768,67 | 777,93 |
+| `git_dirty` / `git_commit` | `False` / `f84e37241fbd` | `False` / `f84e37241fbd` |
+
+Horodatage du run (`runs.csv`) : `2026-12-25T17:20:18Z`. Vérification complète : `python -m scripts.verify_week4_runs --runs-csv results/week4/control/runs.csv --config configs/diffusion_control.yaml --checkpoints-dir checkpoints/diffusion_control` (4 fichiers de checkpoints, code 0).
+
+| Artefact corrigé | SHA-256 des octets LF |
+|---|---|
+| `results/week4/control/runs.csv` | `71778f58bb314b3bf81ff2eac3ca2cc28068eae4827d11f8d0562588efa78ff1` |
+| `results/week4/checkpoints_sha256.csv` | `6f5d242667a1a77a7407654d5e18b784c65c3b543e79a622b945bf9690d63749` |
+| `seed_42/best.pt` (privé, non distribué) | `1e785dff4c4900b9dd8a1f8f117d5b62c09d825de30a8a7429e5984f2d064f73` |
+| `seed_42/epoch_001.pt` (privé, non distribué) | `ea128bbb08e683bd5397a2e2def1620de570e4b9260be20381bb28dd18244e40` |
+| `seed_42/epoch_002.pt` (privé, non distribué) | `c6f653a8255f00ab09f0c90d3df79e7f033aff5d6686554dae505cd33c69a7a5` |
+| `seed_42/last.pt` (privé, non distribué) | `7e3658ee23ba0920b56ec4f8cfba2499b200a9fe8f0edc175b098f0d852121c0` |
+| `results/week4/ablation_T.csv` | `f5ed3d3306fa3144b21d21c7323b48fd14e453e4e35c79b5a087885a1978b671` |
+| `results/week4/ablation_T_summary.csv` | `d89ea27d709d51625456ac795895cf5576afef7152f2f733671e9562d38daf6a` |
+| `results/week4/visuals/ablation_T.png` | `e719abdf7f7ab722f9a3cc5980ed281ed0b891fce93370547b0ce935ebc27c2e` |
+| `results/week4/visuals/nelbo_train_val.png` | `13baf08f6949c6095dcce8b574e65391cefae5782fadd5b425a6367c581f544d` |
+| `results/week4/cpu_repro_check.csv` (normalisé LF) | `5c969cd00fe1a4b01f85fa3257c4de46032a89e1a692959229b13f7d416c0ab2` |
+
+Ablation `T` régénérée sur le même checkpoint `seed_42/epoch_001.pt`, même split de validation, 3 répétitions par `T` (graines 42, 43, 44) : `python -m scripts.run_ablation_T --checkpoint checkpoints/diffusion_control/seed_42/epoch_001.pt --T-values 10 25 50 100 --seeds 42 43 44 --out results/week4/ablation_T.csv --summary-out results/week4/ablation_T_summary.csv`. Les moyennes par `T` (nats/token) sont 2,993570 ± 0,016739 (T = 10), 3,011991 ± 0,021589 (T = 25), 2,996456 ± 0,024869 (T = 50) et 2,987782 ± 0,021574 (T = 100) ; l'étendue des moyennes (`0,024209`) ne dépasse pas les écarts-types inter-tirages, aucune conclusion sur un effet de `T` n'est tirée.
+
+Le config `configs/diffusion_control.yaml` n'est pas modifié par la correction ; les empreintes de `configs/diffusion_masked.yaml`, `configs/diffusion_uniform.yaml`, des checkpoints et du run historique restent celles du tableau précédent. Les checkpoints régénérés restent privés (`.gitignore`), seules leurs empreintes sont publiées.
