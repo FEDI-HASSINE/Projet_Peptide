@@ -7,6 +7,11 @@ from peplib.tokenizer_diffusion import BOS_ID, EOS_ID, MASK_ID, PAD_ID
 from scripts.check_masking_s4 import measurements
 
 
+def test_invalid_schedule_configuration():
+    with pytest.raises(ValueError, match="T doit"):
+        alpha_linear(1, None)
+
+
 def test_masking_probability_schedule():
     """Probabilité de masquage = 1 - alpha_t, schedule linéaire T70."""
     assert alpha_linear(0, 50) == 1.0

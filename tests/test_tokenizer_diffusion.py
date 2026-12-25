@@ -37,6 +37,17 @@ def test_encode_length_limits():
         s4.encode("A" * 51)
 
 
+def test_empty_sequence_rejected_before_padding():
+    with pytest.raises(ValueError):
+        s4.encode("")
+
+
+def test_historical_residue_ids():
+    for index, symbol in enumerate("ACDEFGHIKLMNPQRSTVWY"):
+        assert s3.VOCAB[symbol] == index + 3
+        assert s4.VOCAB[symbol] == index
+
+
 @pytest.mark.parametrize("ids", [[21, 23, 22], [21, 22, 1], [21], [21, 20, 22]])
 def test_reject_incomplete(ids):
     with pytest.raises(ValueError):
