@@ -6,11 +6,13 @@ from math import fsum, prod
 import pytest
 import torch
 
+from peplib import diffusion as d3pm
+from peplib import diffusion_train as train
+
 from reference_elbo import (
     BIASED, MASK, SEQUENCE, TOKENS, cumulative_matrices, evaluate_toy, forward_matrices, posterior,
 )
 
-d3pm = pytest.importorskip("peplib.diffusion", reason="T73 n'est pas intégré sur cette branche")
 TOL = 1e-12
 
 
@@ -49,7 +51,6 @@ def test_t73_absorbing_weights_include_uniform_timestep_correction():
 
 @pytest.mark.parametrize("kind", ["absorbing", "uniform"])
 def test_t76_expected_loss_matches_reference_decoder(kind, monkeypatch):
-    train = pytest.importorskip("peplib.diffusion_train", reason="T76 n'est pas intégré")
     steps = 2
     matrices = forward_matrices(kind)
     marginals = cumulative_matrices(matrices)
