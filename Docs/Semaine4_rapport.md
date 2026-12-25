@@ -2,9 +2,10 @@
 
 Contribution de Yassine Achour au 30 novembre 2026. La partie mesurée couvre
 la représentation des données, le masquage, le budget des blocs et l'audit de
-mémorisation. Le NELBO, la comparaison AR/diffusion et les mesures
-expérimentales de mémorisation sur générations réelles sont non disponibles
-(T73, T75, T76, T78, T81, T82, T86 = périmètre d'autres contributeurs).
+mémorisation. Les briques D3PM (T73, T75, T76, T78) sont livrées avec leurs
+tests et un run de contrôle CPU (graine 42) ; les campagnes complètes 3 graines
+(T81), la comparaison AR/diffusion (T82/T86) et les mesures expérimentales de
+mémorisation sur générations réelles ne sont pas disponibles à ce stade.
 
 ## Données et contrôles mesurés
 
@@ -94,16 +95,20 @@ Livré dans cette PR :
 - `scripts/check_masking_s4.py` et `scripts/check_week4_artifacts.py`
 - Tests unitaires correspondants
 - `results/week4/masking_control.csv` + empreintes dans `PROVENANCE.md`
+- Partie D3PM (Youssef) : `peplib/diffusion.py`, `peplib/diffusion_train.py`,
+  `peplib/diffusion_sampling.py`, `peplib/models/bidirectional.py`,
+  `scripts/train_diffusion.py`, `scripts/generate_diffusion.py`,
+  `scripts/run_diffusion_seeds.py`, `scripts/run_ablation_T.py`,
+  `configs/diffusion_*.yaml`, `notebooks/NB04_colab_diffusion.ipynb`,
+  `tests/test_diffusion*.py`, `tests/test_bidirectional.py`
+- Run de contrôle CPU graine 42 (`results/week4/control/runs.csv`), checkpoint
+  époque 1 et ablation `T` multi-tirages (`results/week4/ablation_T.csv`)
 
-Non livré (hors périmètre Yassine, autres PR) :
-- T73 : schedule generique, matrices Qt, forward, posterior (Youssef)
-- T75 : Transformer bidirectionnel (Youssef)
-- T76 : NELBO ponderee et boucle d'entrainement (Youssef)
-- T78 : echantillonnage ancestral (Youssef)
+Non livré à ce stade :
+- T81 : 3 graines complètes 42/43/44 (bloqué : GPU requis, 30 époques)
 - T79 complet : mesures de qualité a K = T (Yassine + Youssef)
-- T81 : metadata des runs, configs S4, script d'entrainement (Youssef)
-- T82 : generation et métriques communes (Sofiene)
-- T86 : test unique, TEST_LOCK_S4.json (coordinateur)
+- T82 : génération et métriques communes (Sofiene)
+- T86 : test unique, `TEST_LOCK_S4.json` (coordinateur)
 - T87/T88 : relecture croisée, tag v0.4 (tous)
 
 ## Reproduire les contrôles de données
@@ -195,8 +200,9 @@ coordinateur pour distinguer les deux conventions.
 ### 4. Échantillonnage ancestral exact (T78)
 
 `peplib/diffusion_sampling.py` part de `x_T = [MASK] * 51`, interdit `PAD`, `BOS`
-et `MASK` (`-inf` sur les logits), tire $\hat{x}_0 \sim \mathrm{softmax}(\text{logits}/T)$
-avec un `torch.Generator` seedé, révèle selon $r_t = (\bar{\alpha}_{t-1} - \bar{\alpha}_t)/(1 - \bar{\alpha}_t)$
+et `MASK` (`-inf` sur les logits), tire $\hat{x}_0 \sim \mathrm{softmax}(\text{logits}/\text{temperature})$
+avec `temperature = 1.0` par défaut (`peplib/diffusion_sampling.py:125`),
+un `torch.Generator` seedé, révèle selon $r_t = (\bar{\alpha}_{t-1} - \bar{\alpha}_t)/(1 - \bar{\alpha}_t)$
 ($r_1 = 1$), ne re-masque jamais les tokens révélés, et tronque au premier `EOS`
 (une séquence sans `EOS` est comptée invalide).
 
