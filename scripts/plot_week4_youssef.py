@@ -33,21 +33,35 @@ def plot_nelbo_curves(runs_csv: Path, out_png: Path) -> None:
 
 
 def plot_ablation_T(ablation_csv: Path, out_png: Path) -> None:
-    df = pd.read_csv(ablation_csv).sort_values("T")
+    df = pd.read_csv(ablation_csv)
+    agg = (
+        df.groupby("T", as_index=False)
+        .agg(
+            nelbo_mean=("nelbo_val_per_token", "mean"),
+            nelbo_std=("nelbo_val_per_token", "std"),
+            calls=("sampling_calls_per_seq", "first"),
+        )
+        .sort_values("T")
+    )
+    agg["nelbo_std"] = agg["nelbo_std"].fillna(0.0)
     fig, ax1 = plt.subplots(figsize=(7.0, 4.3))
-    ax1.plot(df["T"], df["nelbo_val_per_token"], marker="o", color="#1f77b4", label="NELBO val / token")
+    ax1.errorbar(
+        agg["T"], agg["nelbo_mean"], yerr=agg["nelbo_std"],
+        marker="o", capsize=4, color="#1f77b4",
+        label="NELBO val / token (moyenne +/- ecart-type)",
+    )
     ax1.set_xlabel("Nombre de pas de diffusion T")
     ax1.set_ylabel("NELBO val (nats / token)", color="#1f77b4")
     ax1.tick_params(axis="y", labelcolor="#1f77b4")
-    ax1.set_xticks(df["T"].tolist())
+    ax1.set_xticks(agg["T"].tolist())
     ax1.grid(alpha=0.3)
 
     ax2 = ax1.twinx()
-    ax2.bar(df["T"], df["sampling_calls_per_seq"], width=4.0, alpha=0.25, color="#ff7f0e", label="Appels reseau / seq")
+    ax2.bar(agg["T"], agg["calls"], width=4.0, alpha=0.25, color="#ff7f0e", label="Appels reseau / seq")
     ax2.set_ylabel("Appels reseau par sequence (= T)", color="#ff7f0e")
     ax2.tick_params(axis="y", labelcolor="#ff7f0e")
 
-    plt.title("Ablation T sur validation : qualite NELBO vs cout (appels reseau)")
+    plt.title("Ablation T sur validation : NELBO vs cout (appels reseau)")
     fig.tight_layout()
     out_png.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_png, dpi=150)

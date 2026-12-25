@@ -18,6 +18,7 @@ from torch.utils.data import DataLoader
 from peplib.diffusion import BOS_ID, EOS_ID, MASK_ID, PAD_ID, V_DIFF
 from peplib.diffusion_sampling import (
     ablation_T,
+    ablation_T_detailed,
     decode_diffusion_tokens,
     sample_diffusion,
     sample_diffusion_with_stats,
@@ -108,3 +109,19 @@ class TestAncestralSampling:
         res = ablation_T(tiny_sampling_model, loader, T_values=(10, 25), seed=42)
         assert set(res.keys()) == {10, 25}
         assert all(v > 0 for v in res.values())
+
+    def test_ablation_T_detailed_repetitions_par_T(self, tiny_sampling_model):
+        x0 = torch.tensor([[0, 1, 2, 3]] * 4, dtype=torch.long)
+        loader = DataLoader(x0, batch_size=2, shuffle=False)
+        rows = ablation_T_detailed(
+            tiny_sampling_model, loader, T_values=(10, 25), seeds=(42, 43)
+        )
+        assert len(rows) == 4
+        par_T = {}
+        for row in rows:
+            par_T.setdefault(int(row["T"]), []).append(row)
+        for T_val, group in par_T.items():
+            assert len(group) == 2
+            assert [int(r["repetition"]) for r in group] == [1, 2]
+            assert [int(r["seed"]) for r in group] == [42, 43]
+            assert all(r["nelbo_val_per_token"] > 0 for r in group)

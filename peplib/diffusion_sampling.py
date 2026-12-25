@@ -361,67 +361,79 @@ def ablation_T_detailed(
     seed: int = 42,
     device: torch.device | None = None,
     transition: str = "absorbing",
+    seeds: Sequence[int] | None = None,
 ) -> list[dict[str, Any]]:
-    """Evalue NELBO val et budget pour plusieurs valeurs de T (modele fige)."""
+    """Evalue NELBO val et budget pour plusieurs valeurs de T (modele fige).
+
+    Un tirage Monte-Carlo par valeur de T ne suffit pas : chaque valeur de T est
+    repetee sur seeds (par defaut (seed,)). La colonne ``repetition`` numerote
+    les tirages 1..len(seeds) et la colonne ``seed`` donne la graine du tirage.
+    """
     if device is None:
         device = torch.device("cpu")
     model = model.to(device)
     model.eval()
 
+    seed_values = tuple(int(s) for s in seeds) if seeds is not None else (int(seed),)
+    if not seed_values:
+        raise ValueError("seeds doit contenir au moins une graine")
+
     rows: list[dict[str, Any]] = []
     for T_val in T_values:
-        t0 = time.perf_counter()
-        alpha_bar = linear_schedule(T_val)
-        weights = compute_weights(T_val)
-        Qt = build_Qt_matrices(T_val, V=V_DIFF, kind=transition, dtype=torch.float64) if transition == "uniform" else None
-        Qbar = build_Qbar_matrices(T_val, V=V_DIFF, kind=transition, Qt=Qt, dtype=torch.float64) if transition == "uniform" else None
+        for repetition, seed_val in enumerate(seed_values, start=1):
+            t0 = time.perf_counter()
+            alpha_bar = linear_schedule(T_val)
+            weights = compute_weights(T_val)
+            Qt = build_Qt_matrices(T_val, V=V_DIFF, kind=transition, dtype=torch.float64) if transition == "uniform" else None
+            Qbar = build_Qbar_matrices(T_val, V=V_DIFF, kind=transition, Qt=Qt, dtype=torch.float64) if transition == "uniform" else None
 
-        gen = torch.Generator(device=device)
-        gen.manual_seed(seed)
+            gen = torch.Generator(device=device)
+            gen.manual_seed(seed_val)
 
-        calls = {"n": 0}
-        hook = model.register_forward_pre_hook(lambda _m, _i: calls.__setitem__("n", calls["n"] + 1))
+            calls = {"n": 0}
+            hook = model.register_forward_pre_hook(lambda _m, _i: calls.__setitem__("n", calls["n"] + 1))
 
-        sum_tok, sum_seq, n_batches = 0.0, 0.0, 0
-        try:
-            for batch in val_loader:
-                x0 = _extract_x0(batch).to(device)
-                _, nelbo_tok, nelbo_seq, _ = compute_hybrid_loss(
-                    model=model,
-                    x0=x0,
-                    T=T_val,
-                    alpha_bar=alpha_bar,
-                    weights=weights,
-                    device=device,
-                    transition=transition,
-                    lambda_ce=0.0,
-                    Qt=Qt,
-                    Qbar=Qbar,
-                    generator=gen,
-                )
-                sum_tok += nelbo_tok.item()
-                sum_seq += nelbo_seq.item()
-                n_batches += 1
-        finally:
-            hook.remove()
+            sum_tok, sum_seq, n_batches = 0.0, 0.0, 0
+            try:
+                for batch in val_loader:
+                    x0 = _extract_x0(batch).to(device)
+                    _, nelbo_tok, nelbo_seq, _ = compute_hybrid_loss(
+                        model=model,
+                        x0=x0,
+                        T=T_val,
+                        alpha_bar=alpha_bar,
+                        weights=weights,
+                        device=device,
+                        transition=transition,
+                        lambda_ce=0.0,
+                        Qt=Qt,
+                        Qbar=Qbar,
+                        generator=gen,
+                    )
+                    sum_tok += nelbo_tok.item()
+                    sum_seq += nelbo_seq.item()
+                    n_batches += 1
+            finally:
+                hook.remove()
 
-        elapsed = time.perf_counter() - t0
-        nelbo_tok_avg = sum_tok / max(n_batches, 1)
-        nelbo_seq_avg = sum_seq / max(n_batches, 1)
-        rows.append({
-            "T": T_val,
-            "transition": transition,
-            "seed": seed,
-            "nelbo_val": round(nelbo_seq_avg, 6),
-            "nelbo_val_per_token": round(nelbo_tok_avg, 6),
-            "n_forward_calls_eval": calls["n"],
-            "sampling_calls_per_seq": T_val,
-            "elapsed_s": round(elapsed, 3),
-        })
-        print(
-            f"[ablation_T] T={T_val:>4} -> nelbo_val_per_token={nelbo_tok_avg:.4f} | "
-            f"calls_per_seq={T_val} | {elapsed:.2f}s"
-        )
+            elapsed = time.perf_counter() - t0
+            nelbo_tok_avg = sum_tok / max(n_batches, 1)
+            nelbo_seq_avg = sum_seq / max(n_batches, 1)
+            rows.append({
+                "T": T_val,
+                "transition": transition,
+                "repetition": repetition,
+                "seed": seed_val,
+                "nelbo_val": round(nelbo_seq_avg, 6),
+                "nelbo_val_per_token": round(nelbo_tok_avg, 6),
+                "n_forward_calls_eval": calls["n"],
+                "sampling_calls_per_seq": T_val,
+                "elapsed_s": round(elapsed, 3),
+            })
+            print(
+                f"[ablation_T] T={T_val:>4} rep={repetition} seed={seed_val} -> "
+                f"nelbo_val_per_token={nelbo_tok_avg:.4f} | calls_per_seq={T_val} | {elapsed:.2f}s"
+            )
     return rows
 
 
